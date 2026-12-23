@@ -45,17 +45,19 @@
     return (config.apiBaseUrl || "").replace(/\/+$/, "");
   }
 
-  async function downloadPolicy(id, format) {
+  async function downloadFile(url, fallbackName) {
     try {
-      const response = await fetch(`${apiBase()}/api/policies/${id}/download?format=${format}`, {
+      const response = await fetch(url, {
         headers: { Authorization: `Bearer ${getToken()}` },
       });
       if (!response.ok) throw new Error("Download failed");
+      const disposition = response.headers.get("Content-Disposition") || "";
+      const named = /filename="([^"]+)"/.exec(disposition);
       const blob = await response.blob();
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = objectUrl;
-      link.download = `tipping-policy.${format === "md" ? "md" : "pdf"}`;
+      link.download = named ? named[1] : fallbackName;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -64,6 +66,17 @@
       showStatus(status, "Could not download the document", "error");
     }
   }
+
+  function downloadPolicy(id, format) {
+    return downloadFile(
+      `${apiBase()}/api/policies/${id}/download?format=${format}`,
+      `tipping-policy.${format === "md" ? "md" : "pdf"}`,
+    );
+  }
+
+  document.getElementById("export-button").addEventListener("click", () => {
+    downloadFile(`${apiBase()}/api/business/export`, "tip-policy-kit-export.json");
+  });
 
   function renderBusiness(business) {
     const arrangements = (() => {

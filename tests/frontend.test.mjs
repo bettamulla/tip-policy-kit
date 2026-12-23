@@ -112,6 +112,24 @@ test("privacy and terms address feedback handling and compliance disclaimers", (
   assert.match(terms, /genuine consultation/i);
 });
 
+test("mobile-first responsiveness, touch targets and print support", () => {
+  const css = read("css/main.css");
+  assert.match(css, /--container: \d+rem/, "container is capped in rem, not a fixed pixel width");
+  assert.match(css, /--gutter: clamp\(/, "gutters adapt to viewport");
+  assert.match(css, /\.btn \{[^}]*min-height: 48px/s, "buttons meet the 44px touch target");
+  assert.match(css, /\.field input[\s\S]{0,400}?min-height: 48px/, "inputs meet the 44px touch target");
+  assert.doesNotMatch(css, /100vw/, "no viewport-width layout that can cause horizontal scroll");
+  assert.match(css, /@media print/, "documents have a print stylesheet");
+  assert.match(css, /prefers-reduced-motion/);
+  for (const file of htmlFiles) {
+    assert.match(
+      read(file),
+      /name="viewport" content="width=device-width, initial-scale=1"/,
+      `${file} scales on mobile`,
+    );
+  }
+});
+
 test("public config and scripts contain no secrets", () => {
   const config = read("js/config.js");
   assert.match(config, /paymentLinkUrl:\s*""/);

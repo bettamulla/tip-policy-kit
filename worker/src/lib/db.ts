@@ -409,6 +409,65 @@ export async function getSubmissionAggregate(
   return row ?? { total: 0, first_submitted_at: null, last_submitted_at: null };
 }
 
+export async function listSummariesByBusiness(
+  db: D1Database,
+  businessId: string,
+): Promise<ConsultationSummaryRecord[]> {
+  const { results } = await db
+    .prepare(
+      "SELECT s.* FROM consultation_summaries s JOIN consultations c ON c.id = s.consultation_id WHERE c.business_id = ? ORDER BY s.created_at DESC",
+    )
+    .bind(businessId)
+    .all<ConsultationSummaryRecord>();
+  return results;
+}
+
+export async function listPaymentsByBusiness(
+  db: D1Database,
+  businessId: string,
+): Promise<PaymentRecord[]> {
+  const { results } = await db
+    .prepare("SELECT * FROM payments WHERE business_id = ? ORDER BY created_at DESC")
+    .bind(businessId)
+    .all<PaymentRecord>();
+  return results;
+}
+
+export async function listRemindersByBusiness(
+  db: D1Database,
+  businessId: string,
+): Promise<ReviewReminderRecord[]> {
+  const { results } = await db
+    .prepare(
+      "SELECT r.* FROM review_reminders r JOIN policies p ON p.id = r.policy_id WHERE p.business_id = ? ORDER BY r.scheduled_at DESC",
+    )
+    .bind(businessId)
+    .all<ReviewReminderRecord>();
+  return results;
+}
+
+/** Deletes consultation responses older than the retention cutoff. */
+export async function deleteSubmissionsBefore(db: D1Database, cutoff: string): Promise<number> {
+  const result = await db
+    .prepare("DELETE FROM consultation_submissions WHERE created_at < ?")
+    .bind(cutoff)
+    .run();
+  return result.meta.changes ?? 0;
+}
+
+export async function deleteExpiredSessions(db: D1Database, now: string): Promise<number> {
+  const result = await db.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now).run();
+  return result.meta.changes ?? 0;
+}
+
+export async function deleteExpiredResetTokens(db: D1Database, now: string): Promise<number> {
+  const result = await db
+    .prepare("DELETE FROM password_reset_tokens WHERE expires_at <= ?")
+    .bind(now)
+    .run();
+  return result.meta.changes ?? 0;
+}
+
 export interface ReviewReminderRecord {
   id: string;
   policy_id: string;

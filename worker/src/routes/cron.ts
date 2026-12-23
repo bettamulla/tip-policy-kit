@@ -1,5 +1,6 @@
 import { constantTimeEqualHex, sha256Hex } from "../lib/crypto";
 import { processDueReminders } from "../lib/reminders";
+import { processRetention } from "../lib/retention";
 import { errorResponse, jsonResponse } from "../middleware/errors";
 import type { Env } from "../index";
 
@@ -10,7 +11,7 @@ import type { Env } from "../index";
  */
 export async function handleCronRequest(request: Request, env: Env): Promise<Response> {
   const path = new URL(request.url).pathname;
-  if (path !== "/api/cron/reminders") {
+  if (path !== "/api/cron/reminders" && path !== "/api/cron/maintenance") {
     return errorResponse("Not found", "NOT_FOUND", 404);
   }
   if (request.method !== "POST") {
@@ -31,6 +32,8 @@ export async function handleCronRequest(request: Request, env: Env): Promise<Res
     return errorResponse("Unauthorized", "UNAUTHORIZED", 401);
   }
 
-  const result = await processDueReminders(env);
-  return jsonResponse(result);
+  if (path === "/api/cron/maintenance") {
+    return jsonResponse(await processRetention(env));
+  }
+  return jsonResponse(await processDueReminders(env));
 }

@@ -20,7 +20,7 @@ export async function handleRequest(
   if (path.startsWith("/api/auth/")) {
     return handleAuthRequest(request, env);
   }
-  if (path === "/api/business") {
+  if (path === "/api/business" || path.startsWith("/api/business/")) {
     return handleBusinessRequest(request, env);
   }
   if (path.startsWith("/api/payments/")) {

@@ -79,6 +79,41 @@ dashboard shell. It is deployed with `wrangler pages deploy frontend`.
 - Registration is available from `login.html`; Milestone 4 will gate account
   creation on verified Stripe payment confirmation.
 
+## Data lifecycle: retention and export
+
+- **Retention:** the scheduled job deletes consultation feedback older than
+  three years (1095 days), configurable with `CONSULTATION_RETENTION_DAYS`
+  (clamped to 30..3650). It also removes expired sessions and password-reset
+  tokens. Invoke manually with `POST /api/cron/maintenance` and the
+  `CRON_SECRET`.
+- **Export:** `GET /api/business/export` (authenticated) downloads the
+  customer's records as JSON: account email, business profile, consultations,
+  summaries, policies, payments and review reminders. Individual worker
+  responses are deliberately excluded; they stay server-side and are deleted
+  by the retention job.
+- **Frontend:** the dashboard's business profile section has an
+  **Export data** button.
+
+## Security testing and launch preparation (M10)
+
+- **Security audit suite**: `worker/test/security.test.ts` covers auth bypass
+  (malformed/expired/over-cap tokens), IDOR across every business resource,
+  SQL injection, stored-XSS handling, payload limits, consultation-URL
+  penetration tests and CORS.
+- **End-to-end journey**: `worker/test/e2e.test.ts` runs purchase webhook →
+  password recovery → login → onboarding → consultation → staff submissions →
+  summary publication → policy generation/finalisation → reminder email →
+  review → PDF download against the real Worker and D1.
+- **Mobile responsiveness**: static checks enforce viewport meta on every
+  page, fluid capped container, 48px touch targets, no `100vw` layouts,
+  reduced-motion and print styles. Real-device/browser testing is still
+  required before launch.
+- **Documents**: [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md) records
+  verified controls, residual risks and recommendations;
+  [`docs/LAUNCH_CHECKLIST.md`](docs/LAUNCH_CHECKLIST.md) lists code,
+  infrastructure, Stripe, Turnstile, email, legal and monitoring steps, with
+  human-approval items marked.
+
 ## Review tracking and reminders (M9)
 
 - **Scheduling:** finalising a policy creates two `review_reminders` rows from

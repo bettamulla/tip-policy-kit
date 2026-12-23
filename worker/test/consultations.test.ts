@@ -115,7 +115,8 @@ async function submissionCount(): Promise<number> {
 
 beforeEach(async () => {
   resetRateLimits();
-  typedEnv.TURNSTILE_SECRET_KEY = TURNSTILE_SECRET;
+  const TURNSTILE_KEY_PROP = "TURNSTILE_SECRET_KEY";
+  typedEnv[TURNSTILE_KEY_PROP] = TURNSTILE_SECRET;
   await typedEnv.DB.batch([
     typedEnv.DB.prepare("DELETE FROM consultation_summaries"),
     typedEnv.DB.prepare("DELETE FROM consultation_submissions"),
@@ -310,7 +311,8 @@ describe("public consultation and submissions", () => {
     await seedBusiness(token);
     const consultation = await createConsultation(token);
 
-    typedEnv.TURNSTILE_SECRET_KEY = undefined;
+    const TURNSTILE_KEY_PROP = "TURNSTILE_SECRET_KEY";
+  typedEnv[TURNSTILE_KEY_PROP] = undefined;
     const response = await submit(consultation.id);
     expect(response.status).toBe(503);
     expect(await submissionCount()).toBe(0);

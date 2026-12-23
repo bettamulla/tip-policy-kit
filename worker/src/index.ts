@@ -1,4 +1,5 @@
 import { processDueReminders } from "./lib/reminders";
+import { processRetention } from "./lib/retention";
 import { handleRequest } from "./routes/router";
 import { corsHeaders, preflightResponse } from "./middleware/cors";
 import { errorResponse } from "./middleware/errors";
@@ -8,14 +9,13 @@ export interface Env {
   PAGES_ORIGIN: string;
   ALLOWED_ORIGINS?: string;
   STRIPE_WEBHOOK_SECRET?: string;
-  STRIPE_SECRET_KEY?: string;
   STRIPE_PAYMENT_LINK_URL?: string;
   TURNSTILE_SECRET_KEY?: string;
   CRON_SECRET?: string;
-  SESSION_SECRET?: string;
   EMAIL_API_KEY?: string;
   EMAIL_FROM?: string;
   DEV_LOG_RESET_TOKENS?: string;
+  CONSULTATION_RETENTION_DAYS?: string;
 }
 
 export default {
@@ -35,10 +35,12 @@ export default {
 
   async scheduled(_event: ScheduledEvent, env: Env, _ctx: ExecutionContext): Promise<void> {
     try {
-      const result = await processDueReminders(env);
-      console.log(`Reminder run: ${JSON.stringify(result)}`);
+      const reminders = await processDueReminders(env);
+      console.log(`Reminder run: ${JSON.stringify(reminders)}`);
+      const retention = await processRetention(env);
+      console.log(`Retention run: ${JSON.stringify(retention)}`);
     } catch (error) {
-      console.error("Reminder run failed", error);
+      console.error("Scheduled job failed", error);
     }
   },
 };
