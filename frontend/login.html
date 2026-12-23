@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Log in, create an account or reset your Tip-Policy Kit password." />
+    <title>Log in or create an account: Tip-Policy Kit</title>
+    <link rel="stylesheet" href="css/main.css" />
+    <script src="js/config.js" defer></script>
+    <script src="js/api.js" defer></script>
+    <script src="js/auth.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/">Tip-Policy Kit</a>
+        <nav aria-label="Main navigation">
+          <a href="/">Home</a>
+          <a href="privacy.html">Privacy</a>
+          <a href="terms.html">Terms</a>
+        </nav>
+      </div>
+    </header>
+    <main class="container">
+      <div class="page-header">
+        <h1>Access your dashboard</h1>
+      </div>
+
+      <div class="form-card stock">
+        <div class="tabs" role="tablist" aria-label="Account actions">
+          <button class="tab" type="button" role="tab" id="tab-login" aria-controls="panel-login" aria-selected="true">Log in</button>
+          <button class="tab" type="button" role="tab" id="tab-register" aria-controls="panel-register" aria-selected="false">Create account</button>
+          <button class="tab" type="button" role="tab" id="tab-forgot" aria-controls="panel-forgot" aria-selected="false">Reset password</button>
+        </div>
+        <div class="form-status" id="form-status" role="status" aria-live="polite"></div>
+
+        <section id="panel-login" role="tabpanel" aria-labelledby="tab-login">
+          <form id="login-form" novalidate>
+            <div class="field">
+              <label for="login-email">Email address</label>
+              <input id="login-email" name="email" type="email" autocomplete="email" required />
+            </div>
+            <div class="field">
+              <label for="login-password">Password</label>
+              <input id="login-password" name="password" type="password" autocomplete="current-password" required />
+            </div>
+            <button class="btn btn-primary" type="submit">Log in</button>
+          </form>
+        </section>
+
+        <section id="panel-register" role="tabpanel" aria-labelledby="tab-register" hidden>
+          <form id="register-form" novalidate>
+            <div class="field">
+              <label for="register-email">Email address</label>
+              <input id="register-email" name="email" type="email" autocomplete="email" required />
+            </div>
+            <div class="field">
+              <label for="register-password">Password</label>
+              <input id="register-password" name="password" type="password" autocomplete="new-password" minlength="10" required />
+              <span class="field-hint">At least 10 characters.</span>
+            </div>
+            <button class="btn btn-primary" type="submit">Create account</button>
+          </form>
+        </section>
+
+        <section id="panel-forgot" role="tabpanel" aria-labelledby="tab-forgot" hidden>
+          <form id="forgot-form" novalidate>
+            <div class="field">
+              <label for="forgot-email">Email address</label>
+              <input id="forgot-email" name="email" type="email" autocomplete="email" required />
+              <span class="field-hint">If an account exists, a reset link will be sent. For your privacy, we always show the same response.</span>
+            </div>
+            <button class="btn btn-secondary" type="submit">Request password reset</button>
+          </form>
+          <hr class="divider" />
+          <form id="reset-form" novalidate>
+            <div class="field">
+              <label for="reset-token">Reset token</label>
+              <input id="reset-token" name="token" type="text" autocomplete="off" required />
+            </div>
+            <div class="field">
+              <label for="reset-password">New password</label>
+              <input id="reset-password" name="password" type="password" autocomplete="new-password" minlength="10" required />
+              <span class="field-hint">At least 10 characters. Signing in again will be required after reset.</span>
+            </div>
+            <button class="btn btn-secondary" type="submit">Set new password</button>
+          </form>
+        </section>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>© 2026 Tip-Policy Kit. Not legal advice.</p>
+        <div class="footer-links"><a href="/">Home</a> <a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a></div>
+      </div>
+    </footer>
+  </body>
+</html>

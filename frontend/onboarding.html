@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Set up your business profile for Tip-Policy Kit consultations and policy documents." />
+    <title>Business profile setup: Tip-Policy Kit</title>
+    <link rel="stylesheet" href="css/main.css" />
+    <script src="js/config.js" defer></script>
+    <script src="js/api.js" defer></script>
+    <script src="js/onboarding.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="/">Tip-Policy Kit</a>
+        <nav aria-label="Main navigation">
+          <a href="dashboard.html">Dashboard</a>
+          <a href="privacy.html">Privacy</a>
+          <a href="terms.html">Terms</a>
+        </nav>
+      </div>
+    </header>
+    <main class="container">
+      <div class="page-header">
+        <h1>Business profile</h1>
+        <p class="lead">
+          Tell us about your workplace so your consultations, summaries and
+          policy documents reflect your actual arrangements. You can update
+          these details at any time.
+        </p>
+      </div>
+
+      <div class="form-card stock">
+        <div class="form-status" id="form-status" role="status" aria-live="polite"></div>
+        <form id="business-form" novalidate>
+          <div class="field">
+            <label for="name">Business name</label>
+            <input id="name" name="name" type="text" maxlength="200" required />
+          </div>
+
+          <div class="field-grid">
+            <div class="field">
+              <label for="business_type">Business type</label>
+              <select id="business_type" name="business_type" required>
+                <option value="">Select…</option>
+                <option value="cafe">Café</option>
+                <option value="bar_pub">Bar or pub</option>
+                <option value="hair_salon">Hair salon</option>
+                <option value="beauty_salon">Beauty salon</option>
+                <option value="other_hospitality">Other hospitality</option>
+                <option value="other_service">Other eligible service business</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="worker_count">Number of workers</label>
+              <input id="worker_count" name="worker_count" type="number" min="1" max="100000" step="1" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="workplace_location">Workplace location</label>
+            <input id="workplace_location" name="workplace_location" type="text" maxlength="200" placeholder="Town/city and country" required />
+          </div>
+
+          <div class="field">
+            <label for="jurisdiction">Applicable jurisdiction</label>
+            <select id="jurisdiction" name="jurisdiction" required>
+              <option value="">Select…</option>
+              <option value="England">England</option>
+              <option value="Scotland">Scotland</option>
+              <option value="Wales">Wales</option>
+              <option value="Northern Ireland">Northern Ireland</option>
+              <option value="Unsure / outside UK">Unsure / outside UK</option>
+            </select>
+            <span class="field-hint">Do not assume every workplace is covered by the 2027 requirements. Check official GOV.UK and Acas guidance, or take qualified advice if unsure.</span>
+          </div>
+
+          <div class="field">
+            <label for="existing_policy_status">Existing written tipping policy</label>
+            <select id="existing_policy_status" name="existing_policy_status">
+              <option value="">Select…</option>
+              <option value="none">No written policy</option>
+              <option value="informal">Informal arrangement only</option>
+              <option value="written_current">Written policy in place</option>
+              <option value="written_needs_review">Written policy needing review/revision</option>
+            </select>
+          </div>
+
+          <fieldset class="form-fieldset">
+            <legend>
+              Tipping arrangements
+            </legend>
+            <div class="field-grid">
+              <div class="field">
+                <label for="card_tips">Card tips</label>
+                <input id="card_tips" name="card_tips" type="text" maxlength="200" placeholder="e.g. Shared equally among front-of-house" />
+              </div>
+              <div class="field">
+                <label for="service_charge">Service charge</label>
+                <input id="service_charge" name="service_charge" type="text" maxlength="200" placeholder="e.g. Optional 10% discretionary" />
+              </div>
+              <div class="field">
+                <label for="cash_tips">Cash tips</label>
+                <input id="cash_tips" name="cash_tips" type="text" maxlength="200" placeholder="e.g. Shared across all tipped staff" />
+              </div>
+              <div class="field">
+                <label for="distribution">Payment timing &amp; distribution</label>
+                <input id="distribution" name="distribution" type="text" maxlength="200" placeholder="e.g. Paid with monthly wages" />
+              </div>
+            </div>
+          </fieldset>
+
+          <div class="field checkbox-field">
+            <label for="consultation_required">
+              <input id="consultation_required" name="consultation_required" type="checkbox" />
+              Consultation is required for this workplace
+            </label>
+            <span class="field-hint">Record your own assessment. Tip-Policy Kit does not determine legal applicability for you.</span>
+          </div>
+
+          <button class="btn btn-primary" type="submit">Save business profile</button>
+        </form>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>© 2026 Tip-Policy Kit. Not legal advice.</p>
+        <div class="footer-links"><a href="/">Home</a> <a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a></div>
+      </div>
+    </footer>
+  </body>
+</html>

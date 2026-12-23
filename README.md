@@ -63,6 +63,22 @@ npm run test
 npm run build
 ```
 
+## Frontend configuration (M3)
+
+The static Pages site in `frontend/` includes the landing page, privacy policy,
+terms and disclaimers, login/account recovery, business onboarding and a basic
+dashboard shell. It is deployed with `wrangler pages deploy frontend`.
+
+- `frontend/js/config.js` holds **public, human-controlled** configuration:
+  set `paymentLinkUrl` to the public Stripe Payment Link URL once created
+  (Milestone 4), and `apiBaseUrl` if the Worker is hosted on a different origin.
+  No secrets belong in this file.
+- `frontend/_headers` sets strict CSP and security headers. If `apiBaseUrl`
+  points to a custom domain rather than `*.workers.dev`, update `connect-src`
+  in `_headers` accordingly.
+- Registration is available from `login.html`; Milestone 4 will gate account
+  creation on verified Stripe payment confirmation.
+
 ## Authentication, password and rate-limit policy (M2)
 
 - **Password hashing:** PBKDF2-HMAC-SHA256, 600,000 iterations (OWASP 2023

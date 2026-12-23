@@ -8,7 +8,8 @@
     "build": "npm run typecheck --workspace=worker && npm run test --workspace=worker",
     "typecheck": "npm run typecheck --workspace=worker",
     "lint": "npm run lint --workspace=worker",
-    "test": "npm run test --workspace=worker",
+    "test": "npm run test --workspace=worker && npm run test:frontend",
+    "test:frontend": "node --test tests/*.test.mjs",
     "migrations:local": "npm run migrations:local --workspace=worker",
     "deploy": "npm run deploy --workspace=worker"
   },

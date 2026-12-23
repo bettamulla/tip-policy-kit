@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import test from "node:test";
+
+const root = path.resolve(import.meta.dirname, "..", "frontend");
+const htmlFiles = readdirSync(root).filter((file) => file.endsWith(".html"));
+const jsFiles = readdirSync(path.join(root, "js")).map((file) => `js/${file}`);
+
+function read(relative) {
+  return readFileSync(path.join(root, relative), "utf8");
+}
+
+function stripRootBlock(css) {
+  const start = css.indexOf(":root");
+  assert.notEqual(start, -1, "CSS declares a :root token block");
+  const open = css.indexOf("{", start);
+  let depth = 0;
+  for (let i = open; i < css.length; i += 1) {
+    if (css[i] === "{") depth += 1;
+    if (css[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return css.slice(0, start) + css.slice(i + 1);
+    }
+  }
+  throw new Error("Unclosed :root block");
+}
+
+test("all HTML pages use en-GB, viewport, stylesheet and accessible structure", () => {
+  assert.deepEqual(htmlFiles.sort(), [
+    "404.html",
+    "dashboard.html",
+    "index.html",
+    "login.html",
+    "onboarding.html",
+    "privacy.html",
+    "terms.html",
+  ]);
+  for (const file of htmlFiles) {
+    const html = read(file);
+    assert.match(html, /<html lang="en-GB">/, file);
+    assert.match(html, /name="viewport"/, file);
+    assert.match(html, /<title>.+<\/title>/, file);
+    assert.match(html, /href="(?:\.\/|\/)?css\/main\.css"/, file);
+    assert.match(html, /<main/, file);
+    assert.match(html, /<footer/, file);
+    assert.doesNotMatch(
+      html,
+      /style="|on(?:click|load|submit|error)="/i,
+      `${file} must not use inline styles or handlers (strict CSP)`,
+    );
+    assert.doesNotMatch(html, /class="eyebrow"|brand-mark/, `${file} carries no eyebrow or invented mark`);
+    assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, `${file} has exactly one h1`);
+    for (const match of html.matchAll(/<img [^>]*>/g)) {
+      assert.match(match[0], /alt="/, `${file} images have alt text`);
+    }
+    for (const match of html.matchAll(/<(input|select|textarea)\b([^>]*)>/g)) {
+      const attrs = match[2] ?? "";
+      if (/type="hidden"/.test(attrs)) continue;
+      const id = /id="([^"]+)"/.exec(attrs)?.[1];
+      const wrapped = html.slice(Math.max(0, match.index - 400), match.index).includes("<label");
+      assert.ok(
+        (id && html.includes(`for="${id}"`)) || wrapped,
+        `${file}: ${match[1]} ${id ?? ""} has an associated label`,
+      );
+    }
+    for (const match of html.matchAll(/<button\b[^>]*>([\s\S]*?)<\/button>/g)) {
+      assert.ok(match[1].trim().length > 0, `${file}: buttons have accessible names`);
+    }
+  }
+});
+
+test("all local asset and page links resolve", () => {
+  for (const file of htmlFiles) {
+    const html = read(file);
+    const refs = [...html.matchAll(/(?:href|src)="([^"]+)"/g)].map((match) => match[1]);
+    for (const ref of refs) {
+      if (ref.startsWith("http") || ref.startsWith("#") || ref.startsWith("mailto:")) continue;
+      const clean = ref.split("#")[0].split("?")[0];
+      if (!clean) continue;
+      assert.ok(existsSync(path.join(root, clean.replace(/^\//, ""))), `${file} -> ${ref}`);
+    }
+  }
+});
+
+test("landing page covers price, 2027 changes, audience and legal disclaimer", () => {
+  const index = read("index.html");
+  assert.match(index, /£29/);
+  assert.match(index, /1 January 2027/);
+  assert.match(index, /Employment Rights Act 2025/);
+  assert.match(index, /cafés/i);
+  assert.match(index, /hair salons/i);
+  assert.match(index, /not a legal advisory service/i);
+  assert.match(index, /https:\/\/www\.gov\.uk\//);
+  assert.match(index, /Acas/);
+  assert.match(index, /data-purchase-cta/);
+  assert.doesNotMatch(index, /testimonial|logo wall|customers love/i);
+});
+
+test("privacy and terms address feedback handling and compliance disclaimers", () => {
+  const privacy = read("privacy.html");
+  const terms = read("terms.html");
+  assert.match(privacy, /Raw individual feedback is never made publicly available/i);
+  assert.match(privacy, /three years/i);
+  assert.match(terms, /do(?:es)? not guarantee\s+compliance/i);
+  assert.match(terms, /genuine consultation/i);
+});
+
+test("public config and scripts contain no secrets", () => {
+  const config = read("js/config.js");
+  assert.match(config, /paymentLinkUrl:\s*""/);
+  for (const file of [...htmlFiles, ...jsFiles]) {
+    const content = read(file);
+    assert.doesNotMatch(content, /sk_live_|whsec_|rk_live_|ghp_/, file);
+  }
+});
+
+test("stylesheet keeps the Hallmark floor: tokens, no slop transitions, reduced motion", () => {
+  const css = read("css/main.css");
+  assert.match(css.split("\n")[0], /^\/\* Hallmark · /, "the stamp is the first line");
+  assert.match(css, /overflow-x: clip/);
+  assert.match(css, /prefers-reduced-motion/);
+  assert.match(css, /:focus-visible/);
+  assert.doesNotMatch(css, /transition:\s*all/);
+  assert.doesNotMatch(css, /animation[^;]*(width|height|top|left)\s*:/);
+  assert.match(css, /minmax\(0, 1fr\)/);
+
+  const outsideTokens = stripRootBlock(css);
+  assert.doesNotMatch(outsideTokens, /#[0-9a-f]{3,8}\b/i, "no literal hex colours outside :root");
+  assert.doesNotMatch(outsideTokens, /\b(?:rgba?|hsla?)\(/i, "no literal rgb/hsl colours outside :root");
+  assert.doesNotMatch(outsideTokens, /font-family:\s+(?!var\()/i, "fonts come from tokens");
+
+  const headers = read("_headers");
+  assert.match(headers, /Content-Security-Policy:/);
+  assert.match(headers, /X-Content-Type-Options: nosniff/);
+  assert.match(headers, /X-Frame-Options: DENY/);
+});
