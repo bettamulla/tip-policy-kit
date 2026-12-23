@@ -44,6 +44,7 @@
             </p>
             <p>Open from ${escapeHtml(formatDate(item.opens_at))} to ${escapeHtml(formatDate(item.closes_at))}.</p>
             <div class="consultation-actions">
+              <a class="btn btn-secondary btn-compact" href="summary.html?id=${escapeHtml(item.id)}">Summary</a>
               <button type="button" class="btn btn-secondary btn-compact" data-action="copy" data-link="${escapeHtml(publicLink)}">Copy staff link</button>
               <a class="btn btn-secondary btn-compact" href="${escapeHtml(publicLink)}" target="_blank" rel="noopener">Open staff form</a>
               <button type="button" class="btn btn-secondary btn-compact" data-action="close" data-id="${escapeHtml(item.id)}" ${closed ? "disabled" : ""}>

@@ -7,16 +7,24 @@ import {
   getConsultationById,
   getConsultationForBusiness,
   getSubmissionAggregate,
+  getSubmissionTexts,
+  getSummaryByConsultationId,
   insertSubmissionIfNew,
   listConsultationsByBusiness,
+  markConsultationPublished,
+  publishSummary,
   updateConsultation,
+  updateSummaryText,
+  upsertSummary,
   type BusinessRecord,
   type ConsultationInput,
   type ConsultationRecord,
+  type ConsultationSummaryRecord,
 } from "../lib/db";
+import { generateSummary, K_MIN, type ThemeResult } from "../lib/summary";
 import { verifyTurnstile } from "../lib/turnstile";
 import { parseJsonBody, ValidationError } from "../lib/validation";
-import { isResponse, requireAuth } from "../middleware/auth";
+import { extractBearerToken, isResponse, requireAuth } from "../middleware/auth";
 import { errorResponse, jsonResponse } from "../middleware/errors";
 import { checkRateLimit, clientIp } from "../middleware/rateLimit";
 import type { Env } from "../index";
@@ -24,7 +32,6 @@ import type { Env } from "../index";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONSULTATION_TYPES = new Set(["proposed_policy", "policy_revision"]);
 const MAX_FEEDBACK_LENGTH = 5000;
-const K_MIN = 5;
 
 type OwnerContext = { business: BusinessRecord } | Response;
 
@@ -59,6 +66,15 @@ export async function handleConsultationsRequest(request: Request, env: Env): Pr
   }
   if (rest.length === 2 && action === "public" && request.method === "GET") {
     return publicConsultation(env, id);
+  }
+  if (rest.length === 2 && action === "summary") {
+    if (request.method === "GET") return getSummaryRoute(request, env, id);
+    if (request.method === "PUT") return updateSummaryRoute(request, env, id);
+  }
+  if (rest.length === 3 && rest[1] === "summary") {
+    if (rest[2] === "generate" && request.method === "POST") return generateSummaryRoute(request, env, id);
+    if (rest[2] === "publish" && request.method === "POST") return publishSummaryRoute(request, env, id);
+    if (rest[2] === "download" && request.method === "GET") return downloadSummaryRoute(request, env, id);
   }
 
   return errorResponse("Not found", "NOT_FOUND", 404);
@@ -256,6 +272,198 @@ async function publicConsultation(env: Env, id: string): Promise<Response> {
     status: consultation.status,
     business_name: business?.name ?? null,
   });
+}
+
+function parseThemes(record: ConsultationSummaryRecord): ThemeResult[] {
+  try {
+    const parsed = JSON.parse(record.themes_json ?? "[]");
+    return Array.isArray(parsed) ? (parsed as ThemeResult[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Public shape: only themes that met the k-anonymity threshold. */
+function publicSummaryView(record: ConsultationSummaryRecord): Record<string, unknown> {
+  const included = parseThemes(record).filter((theme) => theme.included);
+  return {
+    summary_text: record.summary_text,
+    themes: included.map((theme) => ({
+      theme: theme.theme,
+      label: theme.label,
+      responses: theme.responses,
+      agree: theme.agree,
+      disagree: theme.disagree,
+      neutral: theme.neutral,
+    })),
+    agreement_areas: record.agreement_areas,
+    disagreement_areas: record.disagreement_areas,
+    published_at: record.published_at,
+  };
+}
+
+/** Employer shape: all counted themes (still no raw feedback text). */
+function ownerSummaryView(record: ConsultationSummaryRecord): Record<string, unknown> {
+  const themes = parseThemes(record);
+  return {
+    id: record.id,
+    consultation_id: record.consultation_id,
+    summary_text: record.summary_text,
+    themes,
+    suppressed_themes: themes.filter((theme) => !theme.included).length,
+    agreement_areas: record.agreement_areas,
+    disagreement_areas: record.disagreement_areas,
+    published: record.published_at !== null,
+    published_at: record.published_at,
+    created_at: record.created_at,
+  };
+}
+
+type SummaryAccess = { summary: ConsultationSummaryRecord; isOwner: boolean } | Response;
+
+/**
+ * Owners (valid Bearer token) see their summary before publication.
+ * Anonymous visitors see it only once published; otherwise it is hidden
+ * behind a 404 so unpublished work is not disclosed.
+ */
+async function resolveSummaryAccess(
+  request: Request,
+  env: Env,
+  id: string,
+): Promise<SummaryAccess> {
+  const token = extractBearerToken(request);
+  let isOwner = false;
+
+  if (token) {
+    const auth = await requireAuth(request, env);
+    if (isResponse(auth)) return auth;
+    const business = await getBusinessByUserId(env.DB, auth.user.id);
+    const consultation = business
+      ? await getConsultationForBusiness(env.DB, id, business.id)
+      : null;
+    if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
+    isOwner = true;
+  }
+
+  const summary = await getSummaryByConsultationId(env.DB, id);
+  if (!summary) return errorResponse("Summary not found", "NOT_FOUND", 404);
+  if (!isOwner && !summary.published_at) {
+    return errorResponse("Summary not found", "NOT_FOUND", 404);
+  }
+  return { summary, isOwner };
+}
+
+async function getSummaryRoute(request: Request, env: Env, id: string): Promise<Response> {
+  const access = await resolveSummaryAccess(request, env, id);
+  if (isResponse(access)) return access;
+  return jsonResponse(
+    access.isOwner ? ownerSummaryView(access.summary) : publicSummaryView(access.summary),
+  );
+}
+
+async function downloadSummaryRoute(request: Request, env: Env, id: string): Promise<Response> {
+  const access = await resolveSummaryAccess(request, env, id);
+  if (isResponse(access)) return access;
+  const filename = `tip-policy-summary-${id.slice(0, 8)}.txt`;
+  return new Response(access.summary.summary_text, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+async function generateSummaryRoute(request: Request, env: Env, id: string): Promise<Response> {
+  const owner = await requireOwner(request, env);
+  if (isResponse(owner)) return owner;
+  const consultation = await getConsultationForBusiness(env.DB, id, owner.business.id);
+  if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
+
+  const existing = await getSummaryByConsultationId(env.DB, id);
+  if (existing?.published_at) {
+    return errorResponse("The published summary cannot be regenerated", "SUMMARY_PUBLISHED", 409);
+  }
+
+  const responses = await getSubmissionTexts(env.DB, id);
+  if (responses.length < K_MIN) {
+    return errorResponse(
+      `At least ${K_MIN} responses are needed before a summary can be generated (received ${responses.length})`,
+      "NOT_ENOUGH_RESPONSES",
+      400,
+    );
+  }
+
+  const result = generateSummary(responses);
+  const now = new Date().toISOString();
+  await upsertSummary(
+    env.DB,
+    id,
+    result.summaryText,
+    JSON.stringify(result.themes),
+    result.agreementAreas.join("; "),
+    result.disagreementAreas.join("; "),
+    now,
+  );
+
+  const saved = await getSummaryByConsultationId(env.DB, id);
+  return jsonResponse(ownerSummaryView(saved!), existing ? 200 : 201);
+}
+
+async function updateSummaryRoute(request: Request, env: Env, id: string): Promise<Response> {
+  const owner = await requireOwner(request, env);
+  if (isResponse(owner)) return owner;
+  const consultation = await getConsultationForBusiness(env.DB, id, owner.business.id);
+  if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
+
+  const existing = await getSummaryByConsultationId(env.DB, id);
+  if (!existing) return errorResponse("Summary not found", "NOT_FOUND", 404);
+  if (existing.published_at) {
+    return errorResponse("The published summary cannot be edited", "SUMMARY_PUBLISHED", 409);
+  }
+
+  try {
+    const body = await parseJsonBody(request);
+    if (typeof body.summary_text !== "string") {
+      throw new ValidationError("summary_text is required");
+    }
+    const text = body.summary_text.trim();
+    if (text.length === 0 || text.length > 10_000) {
+      throw new ValidationError("summary_text must be between 1 and 10000 characters");
+    }
+    await updateSummaryText(env.DB, id, text);
+    const saved = await getSummaryByConsultationId(env.DB, id);
+    return jsonResponse(ownerSummaryView(saved!));
+  } catch (error) {
+    if (error instanceof ValidationError) {
+      return errorResponse(error.message, "VALIDATION_ERROR", 400);
+    }
+    throw error;
+  }
+}
+
+async function publishSummaryRoute(request: Request, env: Env, id: string): Promise<Response> {
+  const owner = await requireOwner(request, env);
+  if (isResponse(owner)) return owner;
+  const consultation = await getConsultationForBusiness(env.DB, id, owner.business.id);
+  if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
+
+  if (consultation.status === "open") {
+    return errorResponse(
+      "Close the consultation before publishing its summary",
+      "CONSULTATION_OPEN",
+      409,
+    );
+  }
+
+  const now = new Date().toISOString();
+  const published = await publishSummary(env.DB, id, now);
+  if (!published) {
+    return errorResponse("Summary not found or already published", "SUMMARY_NOT_PUBLISHABLE", 409);
+  }
+  await markConsultationPublished(env.DB, id, owner.business.id, now);
+  return jsonResponse({ published: true, published_at: now });
 }
 
 async function submitFeedback(request: Request, env: Env, id: string): Promise<Response> {

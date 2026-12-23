@@ -38,6 +38,7 @@ test("all HTML pages use en-GB, viewport, stylesheet and accessible structure", 
     "onboarding.html",
     "privacy.html",
     "success.html",
+    "summary.html",
     "terms.html",
   ]);
   for (const file of htmlFiles) {

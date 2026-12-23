@@ -409,6 +409,99 @@ export async function getSubmissionAggregate(
   return row ?? { total: 0, first_submitted_at: null, last_submitted_at: null };
 }
 
+export interface ConsultationSummaryRecord {
+  id: string;
+  consultation_id: string;
+  summary_text: string;
+  themes_json: string | null;
+  agreement_areas: string | null;
+  disagreement_areas: string | null;
+  published_at: string | null;
+  created_at: string;
+}
+
+export async function getSubmissionTexts(
+  db: D1Database,
+  consultationId: string,
+): Promise<string[]> {
+  const { results } = await db
+    .prepare("SELECT feedback_text FROM consultation_submissions WHERE consultation_id = ?")
+    .bind(consultationId)
+    .all<{ feedback_text: string }>();
+  return results.map((row) => row.feedback_text);
+}
+
+export async function getSummaryByConsultationId(
+  db: D1Database,
+  consultationId: string,
+): Promise<ConsultationSummaryRecord | null> {
+  return (
+    (await db
+      .prepare("SELECT * FROM consultation_summaries WHERE consultation_id = ?")
+      .bind(consultationId)
+      .first<ConsultationSummaryRecord>()) ?? null
+  );
+}
+
+export async function upsertSummary(
+  db: D1Database,
+  consultationId: string,
+  summaryText: string,
+  themesJson: string,
+  agreementAreas: string,
+  disagreementAreas: string,
+  now: string,
+): Promise<void> {
+  await db
+    .prepare(
+      "INSERT INTO consultation_summaries (id, consultation_id, summary_text, themes_json, agreement_areas, disagreement_areas, published_at, created_at) VALUES (?, ?, ?, ?, ?, ?, NULL, ?) ON CONFLICT(consultation_id) DO UPDATE SET summary_text = excluded.summary_text, themes_json = excluded.themes_json, agreement_areas = excluded.agreement_areas, disagreement_areas = excluded.disagreement_areas",
+    )
+    .bind(generateId(), consultationId, summaryText, themesJson, agreementAreas, disagreementAreas, now)
+    .run();
+}
+
+export async function updateSummaryText(
+  db: D1Database,
+  consultationId: string,
+  summaryText: string,
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      "UPDATE consultation_summaries SET summary_text = ? WHERE consultation_id = ? AND published_at IS NULL",
+    )
+    .bind(summaryText, consultationId)
+    .run();
+  return (result.meta.changes ?? 0) === 1;
+}
+
+export async function publishSummary(
+  db: D1Database,
+  consultationId: string,
+  now: string,
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      "UPDATE consultation_summaries SET published_at = ? WHERE consultation_id = ? AND published_at IS NULL",
+    )
+    .bind(now, consultationId)
+    .run();
+  return (result.meta.changes ?? 0) === 1;
+}
+
+export async function markConsultationPublished(
+  db: D1Database,
+  id: string,
+  businessId: string,
+  now: string,
+): Promise<void> {
+  await db
+    .prepare(
+      "UPDATE consultations SET status = 'published', updated_at = ? WHERE id = ? AND business_id = ?",
+    )
+    .bind(now, id, businessId)
+    .run();
+}
+
 export interface PaymentRecord {
   id: string;
   business_id: string | null;

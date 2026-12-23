@@ -79,6 +79,26 @@ dashboard shell. It is deployed with `wrangler pages deploy frontend`.
 - Registration is available from `login.html`; Milestone 4 will gate account
   creation on verified Stripe payment confirmation.
 
+## Anonymised summary engine (M6)
+
+- **Generation** (`POST /api/consultations/:id/summary/generate`, owner): a
+  keyword-based theme extractor groups responses into seven tipping-policy
+  themes and counts agreeing, disagreeing and neutral stances. No LLM is used.
+- **Disclosure protection**: generation requires at least five responses, and
+  a theme is reported only when at least five responses mention it
+  (k-anonymity ≥ 5). Suppressed themes are counted, never named.
+- **No fabrication, no quoting**: the summary is count-based and never quotes
+  or paraphrases an individual response, so wording cannot re-identify a
+  person. Raw feedback is read server-side only.
+- **Employer review** (`GET/PUT /api/consultations/:id/summary`): the owner can
+  edit the wording before publication. Published summaries are immutable.
+- **Publication** (`POST .../summary/publish`): requires the consultation to
+  be closed first; sets `published_at` and marks the consultation published.
+  Anonymous visitors see the summary (and the text download at
+  `.../summary/download`) only after publication; before that it returns 404.
+- **Frontend**: `summary.html?id=<uuid>` serves both the employer review flow
+  and the public read view (with print and download).
+
 ## Staff consultation engine (M5)
 
 - **Employer API** (authenticated, scoped to the caller's business):

@@ -601,6 +601,40 @@ section {
   display: none;
 }
 
+.summary-text {
+  white-space: pre-line;
+  max-width: 70ch;
+}
+
+.summary-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.theme-list {
+  font-size: var(--text-sm);
+  color: var(--color-ink-2);
+}
+
+@media print {
+  .site-header,
+  .site-footer,
+  .summary-toolbar,
+  #employer-section,
+  .form-status {
+    display: none !important;
+  }
+
+  body {
+    background: var(--color-cotton);
+  }
+
+  .stock {
+    box-shadow: none;
+  }
+}
+
 /* Footer */
 .site-footer {
   background: var(--color-cotton);
