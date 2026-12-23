@@ -4,6 +4,7 @@ import { handleAuthRequest } from "./auth";
 import { handleBusinessRequest } from "./business";
 import { handleConsultationsRequest } from "./consultations";
 import { handlePaymentsRequest } from "./payments";
+import { handlePoliciesRequest } from "./policies";
 
 export async function handleRequest(
   request: Request,
@@ -26,6 +27,9 @@ export async function handleRequest(
   }
   if (path.startsWith("/api/consultations")) {
     return handleConsultationsRequest(request, env);
+  }
+  if (path.startsWith("/api/policies")) {
+    return handlePoliciesRequest(request, env);
   }
 
   return errorResponse("Not found", "NOT_FOUND", 404);

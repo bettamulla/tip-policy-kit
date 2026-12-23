@@ -16,11 +16,11 @@ import {
   updateConsultation,
   updateSummaryText,
   upsertSummary,
-  type BusinessRecord,
   type ConsultationInput,
   type ConsultationRecord,
   type ConsultationSummaryRecord,
 } from "../lib/db";
+import { requireBusinessOwner } from "../middleware/business";
 import { generateSummary, K_MIN, type ThemeResult } from "../lib/summary";
 import { verifyTurnstile } from "../lib/turnstile";
 import { parseJsonBody, ValidationError } from "../lib/validation";
@@ -32,8 +32,6 @@ import type { Env } from "../index";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CONSULTATION_TYPES = new Set(["proposed_policy", "policy_revision"]);
 const MAX_FEEDBACK_LENGTH = 5000;
-
-type OwnerContext = { business: BusinessRecord } | Response;
 
 export async function handleConsultationsRequest(request: Request, env: Env): Promise<Response> {
   const segments = new URL(request.url).pathname.split("/").filter(Boolean);
@@ -78,20 +76,6 @@ export async function handleConsultationsRequest(request: Request, env: Env): Pr
   }
 
   return errorResponse("Not found", "NOT_FOUND", 404);
-}
-
-async function requireOwner(request: Request, env: Env): Promise<OwnerContext> {
-  const auth = await requireAuth(request, env);
-  if (isResponse(auth)) return auth;
-  const business = await getBusinessByUserId(env.DB, auth.user.id);
-  if (!business) {
-    return errorResponse(
-      "Complete your business profile before managing consultations",
-      "BUSINESS_REQUIRED",
-      400,
-    );
-  }
-  return { business };
 }
 
 function parseIsoDate(value: unknown, field: string): string {
@@ -155,14 +139,14 @@ function validateConsultationInput(
 }
 
 async function listConsultations(request: Request, env: Env): Promise<Response> {
-  const owner = await requireOwner(request, env);
+  const owner = await requireBusinessOwner(request, env);
   if (isResponse(owner)) return owner;
   const consultations = await listConsultationsByBusiness(env.DB, owner.business.id);
   return jsonResponse({ consultations });
 }
 
 async function createConsultationRoute(request: Request, env: Env): Promise<Response> {
-  const owner = await requireOwner(request, env);
+  const owner = await requireBusinessOwner(request, env);
   if (isResponse(owner)) return owner;
   try {
     const body = await parseJsonBody(request);
@@ -183,7 +167,7 @@ async function createConsultationRoute(request: Request, env: Env): Promise<Resp
 }
 
 async function getConsultation(request: Request, env: Env, id: string): Promise<Response> {
-  const owner = await requireOwner(request, env);
+  const owner = await requireBusinessOwner(request, env);
   if (isResponse(owner)) return owner;
   const consultation = await getConsultationForBusiness(env.DB, id, owner.business.id);
   if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
@@ -197,7 +181,7 @@ async function getConsultation(request: Request, env: Env, id: string): Promise<
 }
 
 async function updateConsultationRoute(request: Request, env: Env, id: string): Promise<Response> {
-  const owner = await requireOwner(request, env);
+  const owner = await requireBusinessOwner(request, env);
   if (isResponse(owner)) return owner;
   const existing = await getConsultationForBusiness(env.DB, id, owner.business.id);
   if (!existing) return errorResponse("Consultation not found", "NOT_FOUND", 404);
@@ -230,7 +214,7 @@ async function updateConsultationRoute(request: Request, env: Env, id: string): 
 }
 
 async function closeConsultationRoute(request: Request, env: Env, id: string): Promise<Response> {
-  const owner = await requireOwner(request, env);
+  const owner = await requireBusinessOwner(request, env);
   if (isResponse(owner)) return owner;
   const existing = await getConsultationForBusiness(env.DB, id, owner.business.id);
   if (!existing) return errorResponse("Consultation not found", "NOT_FOUND", 404);
@@ -242,7 +226,7 @@ async function closeConsultationRoute(request: Request, env: Env, id: string): P
 }
 
 async function listSubmissions(request: Request, env: Env, id: string): Promise<Response> {
-  const owner = await requireOwner(request, env);
+  const owner = await requireBusinessOwner(request, env);
   if (isResponse(owner)) return owner;
   const consultation = await getConsultationForBusiness(env.DB, id, owner.business.id);
   if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
@@ -376,7 +360,7 @@ async function downloadSummaryRoute(request: Request, env: Env, id: string): Pro
 }
 
 async function generateSummaryRoute(request: Request, env: Env, id: string): Promise<Response> {
-  const owner = await requireOwner(request, env);
+  const owner = await requireBusinessOwner(request, env);
   if (isResponse(owner)) return owner;
   const consultation = await getConsultationForBusiness(env.DB, id, owner.business.id);
   if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
@@ -412,7 +396,7 @@ async function generateSummaryRoute(request: Request, env: Env, id: string): Pro
 }
 
 async function updateSummaryRoute(request: Request, env: Env, id: string): Promise<Response> {
-  const owner = await requireOwner(request, env);
+  const owner = await requireBusinessOwner(request, env);
   if (isResponse(owner)) return owner;
   const consultation = await getConsultationForBusiness(env.DB, id, owner.business.id);
   if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
@@ -444,7 +428,7 @@ async function updateSummaryRoute(request: Request, env: Env, id: string): Promi
 }
 
 async function publishSummaryRoute(request: Request, env: Env, id: string): Promise<Response> {
-  const owner = await requireOwner(request, env);
+  const owner = await requireBusinessOwner(request, env);
   if (isResponse(owner)) return owner;
   const consultation = await getConsultationForBusiness(env.DB, id, owner.business.id);
   if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
@@ -532,3 +516,4 @@ async function submitFeedback(request: Request, env: Env, id: string): Promise<R
 
   return jsonResponse({ submitted: true }, 201);
 }
+

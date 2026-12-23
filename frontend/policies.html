@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Generate, edit, finalise and download your tipping-policy documents in Tip-Policy Kit." />
+    <title>Policies: Tip-Policy Kit</title>
+    <link rel="stylesheet" href="css/main.css" />
+    <script src="js/config.js" defer></script>
+    <script src="js/api.js" defer></script>
+    <script src="js/policies.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="index.html">Tip-Policy Kit</a>
+        <nav aria-label="Main navigation">
+          <a href="dashboard.html">Dashboard</a>
+          <a href="consultations.html">Consultations</a>
+          <a href="policies.html" aria-current="page">Policies</a>
+          <a href="onboarding.html">Business profile</a>
+          <a href="privacy.html">Privacy</a>
+        </nav>
+      </div>
+    </header>
+    <main class="container">
+      <div class="page-header">
+        <h1>Policies</h1>
+        <p class="lead">
+          Generate editable drafts, keep every version, finalise when decided and
+          download a PDF. Finalising records the three-year review date.
+        </p>
+      </div>
+
+      <div class="form-status" id="form-status" role="status" aria-live="polite"></div>
+
+      <section class="stock panel" aria-labelledby="new-policy-title">
+        <h2 id="new-policy-title">Generate a policy draft</h2>
+        <form id="create-form" novalidate>
+          <div class="field-grid">
+            <div class="field">
+              <label for="policy_type">Policy stage</label>
+              <select id="policy_type" name="policy_type" required>
+                <option value="proposed">Proposed (for consultation)</option>
+                <option value="revised">Revised (after consultation)</option>
+                <option value="final">Final</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="consultation_id">Link a consultation (optional)</label>
+              <select id="consultation_id" name="consultation_id">
+                <option value="">None</option>
+              </select>
+            </div>
+          </div>
+          <button class="btn btn-primary" type="submit">Generate draft</button>
+        </form>
+      </section>
+
+      <section class="stock panel" id="editor-section" aria-labelledby="editor-title" hidden>
+        <h2 id="editor-title">Edit draft</h2>
+        <div class="field">
+          <label for="policy-content">Policy content (markdown)</label>
+          <textarea id="policy-content" rows="18"></textarea>
+          <span class="field-hint">Saved drafts stay editable. Finalised policies are locked and kept as history.</span>
+        </div>
+        <div class="consultation-actions">
+          <button type="button" class="btn btn-primary btn-compact" id="save-button">Save changes</button>
+          <button type="button" class="btn btn-secondary btn-compact" id="cancel-button">Close editor</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="policy-list-title">
+        <h2 id="policy-list-title">Your policies</h2>
+        <p id="empty-message" class="field-hint" hidden>No policies yet. Generate a draft above.</p>
+        <div id="policy-list" class="consultation-list"></div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>© 2026 Tip-Policy Kit. Not legal advice.</p>
+        <div class="footer-links">
+          <a href="privacy.html">Privacy policy</a>
+          <a href="terms.html">Terms &amp; disclaimers</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

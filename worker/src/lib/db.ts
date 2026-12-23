@@ -409,6 +409,119 @@ export async function getSubmissionAggregate(
   return row ?? { total: 0, first_submitted_at: null, last_submitted_at: null };
 }
 
+export interface PolicyRecord {
+  id: string;
+  business_id: string;
+  consultation_id: string | null;
+  policy_type: string;
+  version: number;
+  content: string;
+  status: string;
+  finalised_at: string | null;
+  next_review_date: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export async function getPolicyForBusiness(
+  db: D1Database,
+  id: string,
+  businessId: string,
+): Promise<PolicyRecord | null> {
+  return (
+    (await db
+      .prepare("SELECT * FROM policies WHERE id = ? AND business_id = ?")
+      .bind(id, businessId)
+      .first<PolicyRecord>()) ?? null
+  );
+}
+
+export async function listPoliciesByBusiness(
+  db: D1Database,
+  businessId: string,
+): Promise<PolicyRecord[]> {
+  const { results } = await db
+    .prepare("SELECT * FROM policies WHERE business_id = ? ORDER BY created_at DESC")
+    .bind(businessId)
+    .all<PolicyRecord>();
+  return results;
+}
+
+export async function getMaxPolicyVersion(
+  db: D1Database,
+  businessId: string,
+  policyType: string,
+): Promise<number> {
+  const row = await db
+    .prepare("SELECT MAX(version) AS version FROM policies WHERE business_id = ? AND policy_type = ?")
+    .bind(businessId, policyType)
+    .first<{ version: number | null }>();
+  return row?.version ?? 0;
+}
+
+export async function createPolicy(
+  db: D1Database,
+  businessId: string,
+  consultationId: string | null,
+  policyType: string,
+  version: number,
+  content: string,
+  now: string,
+): Promise<PolicyRecord> {
+  const policy: PolicyRecord = {
+    id: generateId(),
+    business_id: businessId,
+    consultation_id: consultationId,
+    policy_type: policyType,
+    version,
+    content,
+    status: "draft",
+    finalised_at: null,
+    next_review_date: null,
+    created_at: now,
+    updated_at: now,
+  };
+  await db
+    .prepare(
+      "INSERT INTO policies (id, business_id, consultation_id, policy_type, version, content, status, finalised_at, next_review_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'draft', NULL, NULL, ?, ?)",
+    )
+    .bind(policy.id, businessId, consultationId, policyType, version, content, now, now)
+    .run();
+  return policy;
+}
+
+export async function updatePolicyContent(
+  db: D1Database,
+  id: string,
+  businessId: string,
+  content: string,
+  now: string,
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      "UPDATE policies SET content = ?, updated_at = ? WHERE id = ? AND business_id = ? AND status = 'draft'",
+    )
+    .bind(content, now, id, businessId)
+    .run();
+  return (result.meta.changes ?? 0) === 1;
+}
+
+export async function finalisePolicy(
+  db: D1Database,
+  id: string,
+  businessId: string,
+  finalisedAt: string,
+  nextReviewDate: string,
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      "UPDATE policies SET status = 'final', finalised_at = ?, next_review_date = ?, updated_at = ? WHERE id = ? AND business_id = ? AND status = 'draft'",
+    )
+    .bind(finalisedAt, nextReviewDate, finalisedAt, id, businessId)
+    .run();
+  return (result.meta.changes ?? 0) === 1;
+}
+
 export interface ConsultationSummaryRecord {
   id: string;
   consultation_id: string;
