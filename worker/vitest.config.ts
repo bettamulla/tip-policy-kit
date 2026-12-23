@@ -10,7 +10,11 @@ export default defineConfig(async () => {
       cloudflareTest({
         wrangler: { configPath: "./wrangler.toml" },
         miniflare: {
-          bindings: { TEST_MIGRATIONS: migrations },
+          bindings: {
+            TEST_MIGRATIONS: migrations,
+            // Test-only webhook secret; production uses `wrangler secret put`.
+            STRIPE_WEBHOOK_SECRET: "whsec_test_tip_policy_kit",
+          },
         },
       }),
     ],
