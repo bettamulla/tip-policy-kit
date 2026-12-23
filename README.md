@@ -79,6 +79,34 @@ dashboard shell. It is deployed with `wrangler pages deploy frontend`.
 - Registration is available from `login.html`; Milestone 4 will gate account
   creation on verified Stripe payment confirmation.
 
+## Payments and customer access (M4)
+
+- **Checkout:** the public Stripe Payment Link URL is configured in
+  `frontend/js/config.js` (public) and `STRIPE_PAYMENT_LINK_URL` for reference.
+  No secret key is ever exposed to the browser.
+- **Webhook:** `POST /api/payments/webhook` verifies the `Stripe-Signature`
+  header (HMAC-SHA256 over `<timestamp>.<raw body>`, 5-minute tolerance,
+  constant-time comparison) using `STRIPE_WEBHOOK_SECRET`. Configure the
+  endpoint in Stripe to subscribe to `checkout.session.completed` and
+  `checkout.session.async_payment_succeeded`.
+- **Provisioning:** on a verified, paid checkout session the Worker creates the
+  customer user (from the Stripe email), a placeholder business record and a
+  `confirmed` payment row. Duplicate deliveries are idempotent by
+  `stripe_session_id`; unverified or unpaid sessions never grant access.
+  Placeholder business fields are replaced during onboarding.
+- **Access:** the provisioned account has no usable password. Customers set
+  one through account recovery on the login page; delivery of that email
+  requires the transactional email provider configuration (human-controlled).
+- **Status:** `GET /api/payments/status` (authenticated) returns the latest
+  payment status for the caller's business. `GET /api/payments/link` returns
+  the public Payment Link URL (503 until configured); it never exposes keys.
+- **Redirects:** set the Payment Link's confirmation and cancellation URLs in
+  the Stripe dashboard to `/success.html` and `/cancel.html`. The success page
+  explains how to set a password; provisioning still happens only via the
+  verified webhook, never from the browser redirect.
+- **Secrets:** set `STRIPE_WEBHOOK_SECRET` with
+  `wrangler secret put STRIPE_WEBHOOK_SECRET`. Never commit it.
+
 ## Authentication, password and rate-limit policy (M2)
 
 - **Password hashing:** PBKDF2-HMAC-SHA256, 600,000 iterations (OWASP 2023

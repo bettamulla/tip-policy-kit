@@ -215,6 +215,94 @@ export async function updatePassword(
     .run();
 }
 
+export interface PaymentRecord {
+  id: string;
+  business_id: string | null;
+  stripe_session_id: string;
+  stripe_payment_intent: string | null;
+  amount: number;
+  currency: string;
+  status: string;
+  created_at: string;
+}
+
+export async function getPaymentBySessionId(
+  db: D1Database,
+  sessionId: string,
+): Promise<PaymentRecord | null> {
+  return (
+    (await db
+      .prepare("SELECT * FROM payments WHERE stripe_session_id = ?")
+      .bind(sessionId)
+      .first<PaymentRecord>()) ?? null
+  );
+}
+
+/** Records a checkout session without granting access; idempotent by session ID. */
+export async function createPendingPayment(
+  db: D1Database,
+  sessionId: string,
+  amount: number,
+  currency: string,
+  paymentIntent: string | null,
+  now: string,
+): Promise<void> {
+  await db
+    .prepare(
+      "INSERT INTO payments (id, business_id, stripe_session_id, stripe_payment_intent, amount, currency, status, created_at) VALUES (?, NULL, ?, ?, ?, ?, 'pending', ?) ON CONFLICT(stripe_session_id) DO NOTHING",
+    )
+    .bind(generateId(), sessionId, paymentIntent, amount, currency, now)
+    .run();
+}
+
+export async function confirmPayment(
+  db: D1Database,
+  sessionId: string,
+  businessId: string,
+  paymentIntent: string | null,
+): Promise<void> {
+  await db
+    .prepare(
+      "UPDATE payments SET status = 'confirmed', business_id = ?, stripe_payment_intent = COALESCE(?, stripe_payment_intent) WHERE stripe_session_id = ?",
+    )
+    .bind(businessId, paymentIntent, sessionId)
+    .run();
+}
+
+export async function getLatestPaymentByBusinessId(
+  db: D1Database,
+  businessId: string,
+): Promise<PaymentRecord | null> {
+  return (
+    (await db
+      .prepare("SELECT * FROM payments WHERE business_id = ? ORDER BY created_at DESC LIMIT 1")
+      .bind(businessId)
+      .first<PaymentRecord>()) ?? null
+  );
+}
+
+/**
+ * Creates a placeholder business for a paying customer unless one already
+ * exists for the user. NOT NULL profile fields are filled with explicit
+ * placeholders that onboarding replaces; the WHERE NOT EXISTS guard keeps
+ * concurrent webhook deliveries from creating duplicates.
+ */
+export async function createPlaceholderBusiness(
+  db: D1Database,
+  userId: string,
+  name: string,
+  now: string,
+): Promise<BusinessRecord | null> {
+  const id = generateId();
+  await db
+    .prepare(
+      "INSERT INTO businesses (id, user_id, name, business_type, workplace_location, jurisdiction, worker_count, tipping_arrangements, existing_policy_status, consultation_required, created_at, updated_at) SELECT ?, ?, ?, 'unknown', 'Not provided', 'Unsure', 0, NULL, NULL, NULL, ?, ? WHERE NOT EXISTS (SELECT 1 FROM businesses WHERE user_id = ?)",
+    )
+    .bind(id, userId, name, now, now, userId)
+    .run();
+  return getBusinessByUserId(db, userId);
+}
+
 export async function getBusinessByUserId(
   db: D1Database,
   userId: string,
