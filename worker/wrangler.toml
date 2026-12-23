@@ -1,0 +1,33 @@
+name = "tip-policy-kit-api"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# D1 binding. Replace database_id after human-controlled provisioning:
+#   npx wrangler d1 create tip-policy-kit-db
+[[d1_databases]]
+binding = "DB"
+database_name = "tip-policy-kit-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"
+
+# Cron trigger for three-year review reminder checks (Milestone 9).
+# Handler is a placeholder until the reminder engine is implemented.
+[triggers]
+crons = ["0 9 * * *"]
+
+[vars]
+PAGES_ORIGIN = "http://localhost:8788"
+ALLOWED_ORIGINS = "http://localhost:8788"
+
+# Secrets are configured via `wrangler secret put <NAME>` and are never stored here:
+# STRIPE_WEBHOOK_SECRET, STRIPE_SECRET_KEY, STRIPE_PAYMENT_LINK_URL,
+# TURNSTILE_SECRET_KEY, CRON_SECRET, SESSION_SECRET,
+# EMAIL_API_KEY, EMAIL_FROM
+
+[env.staging]
+name = "tip-policy-kit-api-staging"
+
+[env.staging.vars]
+PAGES_ORIGIN = "https://staging.tip-policy-kit.pages.dev"
+ALLOWED_ORIGINS = "https://staging.tip-policy-kit.pages.dev"
