@@ -54,6 +54,6 @@ export async function requireAuth(request: Request, env: Env): Promise<AuthResul
   return { user: toPublicUser(user), session };
 }
 
-export function isResponse(value: AuthResult): value is Response {
+export function isResponse(value: unknown): value is Response {
   return value instanceof Response;
 }

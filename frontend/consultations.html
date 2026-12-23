@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Create and manage worker consultations, share staff links and track responses in Tip-Policy Kit." />
+    <title>Consultations: Tip-Policy Kit</title>
+    <link rel="stylesheet" href="css/main.css" />
+    <script src="js/config.js" defer></script>
+    <script src="js/api.js" defer></script>
+    <script src="js/consultations.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="index.html">Tip-Policy Kit</a>
+        <nav aria-label="Main navigation">
+          <a href="dashboard.html">Dashboard</a>
+          <a href="consultations.html" aria-current="page">Consultations</a>
+          <a href="onboarding.html">Business profile</a>
+          <a href="privacy.html">Privacy</a>
+          <a href="terms.html">Terms</a>
+        </nav>
+      </div>
+    </header>
+    <main class="container">
+      <div class="page-header">
+        <h1>Consultations</h1>
+        <p class="lead">
+          Run a consultation with your workers, share one staff link and keep the
+          record. Responses are never shown individually.
+        </p>
+      </div>
+
+      <div class="form-status" id="form-status" role="status" aria-live="polite"></div>
+
+      <section class="stock panel" aria-labelledby="new-title">
+        <h2 id="new-title">Start a consultation</h2>
+        <form id="create-form" novalidate>
+          <div class="field-grid">
+            <div class="field">
+              <label for="consultation_type">Consultation type</label>
+              <select id="consultation_type" name="consultation_type" required>
+                <option value="proposed_policy">Proposed policy</option>
+                <option value="policy_revision">Policy revision</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="title">Title</label>
+              <input id="title" name="title" type="text" maxlength="200" required placeholder="e.g. Proposed tipping policy 2027" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="description">Description for staff</label>
+            <textarea id="description" name="description" maxlength="2000" rows="3" placeholder="Explain what is being proposed and what you want views on."></textarea>
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label for="opens_at">Opens</label>
+              <input id="opens_at" name="opens_at" type="datetime-local" required />
+            </div>
+            <div class="field">
+              <label for="closes_at">Closes</label>
+              <input id="closes_at" name="closes_at" type="datetime-local" required />
+            </div>
+          </div>
+          <div class="field checkbox-field">
+            <label for="representative_involved">
+              <input id="representative_involved" name="representative_involved" type="checkbox" />
+              Staff representatives are involved
+            </label>
+            <span class="field-hint">Record this if representatives help run the consultation.</span>
+          </div>
+          <button class="btn btn-primary" type="submit">Create consultation</button>
+        </form>
+      </section>
+
+      <section aria-labelledby="list-title">
+        <h2 id="list-title">Your consultations</h2>
+        <p id="empty-message" class="field-hint" hidden>No consultations yet. Start one above.</p>
+        <div id="consultation-list" class="consultation-list"></div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>© 2026 Tip-Policy Kit. Not legal advice.</p>
+        <div class="footer-links">
+          <a href="privacy.html">Privacy policy</a>
+          <a href="terms.html">Terms &amp; disclaimers</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

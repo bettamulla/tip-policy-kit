@@ -79,6 +79,32 @@ dashboard shell. It is deployed with `wrangler pages deploy frontend`.
 - Registration is available from `login.html`; Milestone 4 will gate account
   creation on verified Stripe payment confirmation.
 
+## Staff consultation engine (M5)
+
+- **Employer API** (authenticated, scoped to the caller's business):
+  `POST/GET /api/consultations`, `GET/PUT /api/consultations/:id`,
+  `POST /api/consultations/:id/close`, `GET /api/consultations/:id/submissions`.
+- **Public API**: `GET /api/consultations/:id/public` and
+  `POST /api/consultations/:id/submissions`. The staff link is
+  `/consult.html?id=<consultation UUID>`; UUID v4 is the unguessable capability.
+- **Turnstile**: the public form requires Cloudflare Turnstile. Set the public
+  site key in `frontend/js/config.js` and the secret with
+  `wrangler secret put TURNSTILE_SECRET_KEY`. Verification fails closed when
+  the secret is missing. For local development use Cloudflare's always-pass
+  test keys (site `1x00000000000000000000AA`, secret
+  `1x0000000000000000000000000000000AA`).
+- **Duplicate prevention**: a SHA-256 hash of `IP | consultation | UTC day` is
+  stored instead of any identifier, and the insert is guarded in a single SQL
+  statement. The same device cannot submit twice to one consultation in a day.
+- **Rate limiting**: 3 submission attempts per hour per IP (best-effort,
+  in-memory, per isolate).
+- **Privacy**: the employer submissions endpoint returns only aggregates
+  (total, first/last timestamps, k≥5 disclosure threshold). Raw individual
+  feedback is never returned; themes and summaries arrive with the M6 summary
+  engine.
+- **Frontend**: `consultations.html` manages consultations and shares staff
+  links; `consult.html` is the mobile-friendly staff form.
+
 ## Payments and customer access (M4)
 
 - **Checkout:** the public Stripe Payment Link URL is configured in

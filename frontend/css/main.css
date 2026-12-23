@@ -571,6 +571,36 @@ section {
   border-color: color-mix(in oklab, var(--color-board-type) 40%, var(--color-board));
 }
 
+/* Consultations */
+.consultation-list {
+  display: grid;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+}
+
+.consultation-item h3 {
+  margin-bottom: var(--space-2xs);
+}
+
+.consultation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  margin-top: var(--space-sm);
+}
+
+.turnstile-slot {
+  min-height: 65px;
+}
+
+.prose-text {
+  max-width: 65ch;
+}
+
+.prose-text:empty {
+  display: none;
+}
+
 /* Footer */
 .site-footer {
   background: var(--color-cotton);

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Share your views on your workplace's tipping policy. Responses are summarised anonymously." />
+    <meta name="robots" content="noindex" />
+    <title>Share your views: Tip-Policy Kit</title>
+    <link rel="stylesheet" href="css/main.css" />
+    <script src="js/config.js" defer></script>
+    <script src="js/api.js" defer></script>
+    <script src="js/consult.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <span class="brand">Tip-Policy Kit</span>
+        <nav aria-label="Main navigation">
+          <a href="privacy.html">Privacy</a>
+        </nav>
+      </div>
+    </header>
+    <main class="container">
+      <div class="page-header">
+        <h1 id="consult-title">Workplace consultation</h1>
+        <p class="lead" id="consult-meta">Loading consultation details…</p>
+      </div>
+
+      <div class="form-card stock">
+        <div class="form-status" id="form-status" role="status" aria-live="polite"></div>
+
+        <div id="consult-description" class="prose-text"></div>
+
+        <form id="consult-form" novalidate>
+          <div class="field">
+            <label for="feedback_text">Your feedback</label>
+            <textarea
+              id="feedback_text"
+              name="feedback_text"
+              maxlength="5000"
+              rows="8"
+              required
+              placeholder="What do you think about how tips are shared, when they are paid, or anything else about the tipping arrangements?"
+            ></textarea>
+            <span class="field-hint">Up to 5000 characters. Please do not include your name or other people’s names.</span>
+          </div>
+
+          <div class="field">
+            <div id="turnstile-widget" class="turnstile-slot" data-sitekey=""></div>
+            <span class="field-hint" id="turnstile-hint">Quick spam check before submitting.</span>
+          </div>
+
+          <button class="btn btn-primary" type="submit" id="submit-button">Send feedback</button>
+        </form>
+
+        <div id="closed-message" hidden>
+          <p><strong>This consultation is not accepting responses.</strong></p>
+          <p>You can still read the anonymised summary once the employer publishes it.</p>
+        </div>
+      </div>
+
+      <p class="field-hint">
+        Individual responses are never displayed publicly. The employer shares an
+        anonymised summary with small-group protection. See the
+        <a href="privacy.html">privacy policy</a>.
+      </p>
+    </main>
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <p>© 2026 Tip-Policy Kit. Not legal advice.</p>
+        <div class="footer-links">
+          <a href="privacy.html">Privacy policy</a>
+          <a href="terms.html">Terms &amp; disclaimers</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -215,6 +215,200 @@ export async function updatePassword(
     .run();
 }
 
+export interface ConsultationRecord {
+  id: string;
+  business_id: string;
+  consultation_type: string;
+  title: string;
+  description: string | null;
+  opens_at: string;
+  closes_at: string;
+  status: string;
+  representative_involved: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConsultationInput {
+  consultation_type: string;
+  title: string;
+  description: string | null;
+  opens_at: string;
+  closes_at: string;
+  representative_involved: number;
+}
+
+export async function createConsultation(
+  db: D1Database,
+  businessId: string,
+  input: ConsultationInput,
+  now: string,
+): Promise<ConsultationRecord> {
+  const consultation: ConsultationRecord = {
+    id: generateId(),
+    business_id: businessId,
+    ...input,
+    status: "open",
+    created_at: now,
+    updated_at: now,
+  };
+  await db
+    .prepare(
+      "INSERT INTO consultations (id, business_id, consultation_type, title, description, opens_at, closes_at, status, representative_involved, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(
+      consultation.id,
+      consultation.business_id,
+      consultation.consultation_type,
+      consultation.title,
+      consultation.description,
+      consultation.opens_at,
+      consultation.closes_at,
+      consultation.status,
+      consultation.representative_involved,
+      consultation.created_at,
+      consultation.updated_at,
+    )
+    .run();
+  return consultation;
+}
+
+export type ConsultationWithCount = ConsultationRecord & { submission_count: number };
+
+export async function listConsultationsByBusiness(
+  db: D1Database,
+  businessId: string,
+): Promise<ConsultationWithCount[]> {
+  const { results } = await db
+    .prepare(
+      "SELECT c.*, (SELECT COUNT(*) FROM consultation_submissions s WHERE s.consultation_id = c.id) AS submission_count FROM consultations c WHERE c.business_id = ? ORDER BY c.created_at DESC",
+    )
+    .bind(businessId)
+    .all<ConsultationWithCount>();
+  return results;
+}
+
+export async function getBusinessById(
+  db: D1Database,
+  id: string,
+): Promise<BusinessRecord | null> {
+  return (
+    (await db
+      .prepare("SELECT * FROM businesses WHERE id = ?")
+      .bind(id)
+      .first<BusinessRecord>()) ?? null
+  );
+}
+
+/** Scoped lookup: a consultation is only returned for its owning business. */
+export async function getConsultationForBusiness(
+  db: D1Database,
+  id: string,
+  businessId: string,
+): Promise<ConsultationRecord | null> {
+  return (
+    (await db
+      .prepare("SELECT * FROM consultations WHERE id = ? AND business_id = ?")
+      .bind(id, businessId)
+      .first<ConsultationRecord>()) ?? null
+  );
+}
+
+export async function getConsultationById(
+  db: D1Database,
+  id: string,
+): Promise<ConsultationRecord | null> {
+  return (
+    (await db
+      .prepare("SELECT * FROM consultations WHERE id = ?")
+      .bind(id)
+      .first<ConsultationRecord>()) ?? null
+  );
+}
+
+export async function updateConsultation(
+  db: D1Database,
+  id: string,
+  businessId: string,
+  fields: Partial<Pick<ConsultationInput, "title" | "description" | "opens_at" | "closes_at" | "representative_involved">>,
+  now: string,
+): Promise<ConsultationRecord | null> {
+  const current = await getConsultationForBusiness(db, id, businessId);
+  if (!current) return null;
+  const updated: ConsultationRecord = { ...current, ...fields, updated_at: now };
+  await db
+    .prepare(
+      "UPDATE consultations SET title = ?, description = ?, opens_at = ?, closes_at = ?, representative_involved = ?, updated_at = ? WHERE id = ? AND business_id = ?",
+    )
+    .bind(
+      updated.title,
+      updated.description,
+      updated.opens_at,
+      updated.closes_at,
+      updated.representative_involved,
+      updated.updated_at,
+      id,
+      businessId,
+    )
+    .run();
+  return updated;
+}
+
+export async function closeConsultation(
+  db: D1Database,
+  id: string,
+  businessId: string,
+  now: string,
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      "UPDATE consultations SET status = 'closed', updated_at = ? WHERE id = ? AND business_id = ? AND status = 'open'",
+    )
+    .bind(now, id, businessId)
+    .run();
+  return (result.meta.changes ?? 0) === 1;
+}
+
+/**
+ * Inserts a submission only if no submission with the same dedup hash exists.
+ * The guard lives inside the INSERT statement, so concurrent requests cannot
+ * both insert. Returns false for a duplicate.
+ */
+export async function insertSubmissionIfNew(
+  db: D1Database,
+  consultationId: string,
+  submissionHash: string,
+  feedbackText: string,
+  now: string,
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      "INSERT INTO consultation_submissions (id, consultation_id, submission_hash, feedback_text, themes, created_at) SELECT ?, ?, ?, ?, NULL, ? WHERE NOT EXISTS (SELECT 1 FROM consultation_submissions WHERE consultation_id = ? AND submission_hash = ?)",
+    )
+    .bind(generateId(), consultationId, submissionHash, feedbackText, now, consultationId, submissionHash)
+    .run();
+  return (result.meta.changes ?? 0) === 1;
+}
+
+export interface SubmissionAggregate {
+  total: number;
+  first_submitted_at: string | null;
+  last_submitted_at: string | null;
+}
+
+export async function getSubmissionAggregate(
+  db: D1Database,
+  consultationId: string,
+): Promise<SubmissionAggregate> {
+  const row = await db
+    .prepare(
+      "SELECT COUNT(*) AS total, MIN(created_at) AS first_submitted_at, MAX(created_at) AS last_submitted_at FROM consultation_submissions WHERE consultation_id = ?",
+    )
+    .bind(consultationId)
+    .first<SubmissionAggregate>();
+  return row ?? { total: 0, first_submitted_at: null, last_submitted_at: null };
+}
+
 export interface PaymentRecord {
   id: string;
   business_id: string | null;

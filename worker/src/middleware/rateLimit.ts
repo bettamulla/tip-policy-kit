@@ -39,6 +39,11 @@ export function checkRateLimit(
   return null;
 }
 
+/** Clears in-memory buckets; used by tests to isolate rate-limit state. */
+export function resetRateLimits(): void {
+  buckets.clear();
+}
+
 /** Login limiter: 5 attempts per 15 minutes per IP (SECURITY_MODEL.md). */
 export function loginRateLimit(request: Request): Response | null {
   return checkRateLimit(`login:${clientIp(request)}`, 5, 15 * 60 * 1000);

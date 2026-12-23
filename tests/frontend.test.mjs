@@ -30,6 +30,8 @@ test("all HTML pages use en-GB, viewport, stylesheet and accessible structure", 
   assert.deepEqual(htmlFiles.sort(), [
     "404.html",
     "cancel.html",
+    "consult.html",
+    "consultations.html",
     "dashboard.html",
     "index.html",
     "login.html",
