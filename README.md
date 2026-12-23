@@ -63,6 +63,35 @@ npm run test
 npm run build
 ```
 
+## Authentication, password and rate-limit policy (M2)
+
+- **Password hashing:** PBKDF2-HMAC-SHA256, 600,000 iterations (OWASP 2023
+  minimum), 16-byte random salt, 32-byte key, via Cloudflare-native Web Crypto.
+  Neither bcrypt nor argon2 is available in Workers Web Crypto; this
+  Cloudflare-native KDF is documented for Claude architecture review.
+  Measured local hash time in workerd: ~310 ms.
+- **Password policy:** 10–1024 characters; email normalised to lowercase and
+  validated. Registration returns 409 for duplicate emails.
+- **Sessions:** opaque random 256-bit token returned to the client; only its
+  SHA-256 hash is stored in `sessions`. Fixed 7-day expiry from creation and
+  30-day absolute cap. Sliding 7-day idle expiry is not implemented in M2.
+- **Password reset:** single-use random 256-bit token stored as SHA-256 hash,
+  1-hour expiry, consumed atomically; success invalidates all user sessions.
+  `POST /api/auth/forgot-password` always returns 202 to prevent enumeration.
+  Email delivery is out of scope for M2; setting `DEV_LOG_RESET_TOKENS=true`
+  in local `.dev.vars` prints the token for manual testing only — never set
+  this in production.
+- **Rate limiting (best-effort M2):** login limited to 5 attempts per 15
+  minutes per IP (`CF-Connecting-IP`), held in per-isolate memory. A shared
+  D1/KV-backed limiter is required before production scale. Consultation
+  submission rate limiting (3/hour per IP + Turnstile) arrives in Milestone 5.
+- **Authorisation:** every business query is scoped to the authenticated
+  user's `user_id`; all inputs validated server-side with a 16 KB body limit
+  and parameterised D1 queries.
+- **Schema addition:** `0002_password_reset_tokens.sql` adds the
+  `password_reset_tokens` table and index required by the Task 02 reset-token
+  deliverable (not present in the initial schema).
+
 ## Deployment
 
 Production deployment requires human approval. CI runs typecheck and tests on

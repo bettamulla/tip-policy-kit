@@ -1,4 +1,4 @@
-import { handleRequest } from "./routes/health";
+import { handleRequest } from "./routes/router";
 import { corsHeaders, preflightResponse } from "./middleware/cors";
 import { errorResponse } from "./middleware/errors";
 
@@ -14,6 +14,7 @@ export interface Env {
   SESSION_SECRET?: string;
   EMAIL_API_KEY?: string;
   EMAIL_FROM?: string;
+  DEV_LOG_RESET_TOKENS?: string;
 }
 
 export default {
