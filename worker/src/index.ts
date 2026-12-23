@@ -1,3 +1,4 @@
+import { processDueReminders } from "./lib/reminders";
 import { handleRequest } from "./routes/router";
 import { corsHeaders, preflightResponse } from "./middleware/cors";
 import { errorResponse } from "./middleware/errors";
@@ -32,8 +33,13 @@ export default {
     }
   },
 
-  async scheduled(_event: ScheduledEvent, _env: Env, _ctx: ExecutionContext): Promise<void> {
-    // Reminder engine is implemented in Milestone 9.
+  async scheduled(_event: ScheduledEvent, env: Env, _ctx: ExecutionContext): Promise<void> {
+    try {
+      const result = await processDueReminders(env);
+      console.log(`Reminder run: ${JSON.stringify(result)}`);
+    } catch (error) {
+      console.error("Reminder run failed", error);
+    }
   },
 };
 

@@ -59,6 +59,7 @@ async function createPolicy(token: string, body: Record<string, unknown>): Promi
 
 beforeEach(async () => {
   await typedEnv.DB.batch([
+    typedEnv.DB.prepare("DELETE FROM review_reminders"),
     typedEnv.DB.prepare("DELETE FROM policies"),
     typedEnv.DB.prepare("DELETE FROM consultation_summaries"),
     typedEnv.DB.prepare("DELETE FROM consultation_submissions"),

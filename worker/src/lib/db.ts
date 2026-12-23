@@ -409,6 +409,90 @@ export async function getSubmissionAggregate(
   return row ?? { total: 0, first_submitted_at: null, last_submitted_at: null };
 }
 
+export interface ReviewReminderRecord {
+  id: string;
+  policy_id: string;
+  reminder_type: string;
+  scheduled_at: string;
+  sent_at: string | null;
+  status: string;
+  created_at: string;
+}
+
+export interface DueReminderRow extends ReviewReminderRecord {
+  policy_type: string;
+  version: number;
+  next_review_date: string;
+  business_name: string;
+  email: string;
+}
+
+export async function createReviewReminder(
+  db: D1Database,
+  policyId: string,
+  reminderType: string,
+  scheduledAt: string,
+  now: string,
+): Promise<void> {
+  await db
+    .prepare(
+      "INSERT INTO review_reminders (id, policy_id, reminder_type, scheduled_at, sent_at, status, created_at) VALUES (?, ?, ?, ?, NULL, 'scheduled', ?)",
+    )
+    .bind(generateId(), policyId, reminderType, scheduledAt, now)
+    .run();
+}
+
+/** Reminders that are scheduled and due, with the recipient details joined in. */
+export async function listDueReminders(
+  db: D1Database,
+  now: string,
+  limit = 100,
+): Promise<DueReminderRow[]> {
+  const { results } = await db
+    .prepare(
+      "SELECT r.*, p.policy_type, p.version, p.next_review_date, b.name AS business_name, u.email FROM review_reminders r JOIN policies p ON p.id = r.policy_id JOIN businesses b ON b.id = p.business_id JOIN users u ON u.id = b.user_id WHERE r.status = 'scheduled' AND r.scheduled_at <= ? ORDER BY r.scheduled_at ASC LIMIT ?",
+    )
+    .bind(now, limit)
+    .all<DueReminderRow>();
+  return results;
+}
+
+export async function markReminderSent(db: D1Database, id: string, now: string): Promise<void> {
+  await db
+    .prepare("UPDATE review_reminders SET status = 'sent', sent_at = ? WHERE id = ? AND status = 'scheduled'")
+    .bind(now, id)
+    .run();
+}
+
+export async function markReminderFailed(db: D1Database, id: string): Promise<void> {
+  await db
+    .prepare("UPDATE review_reminders SET status = 'failed' WHERE id = ? AND status = 'scheduled'")
+    .bind(id)
+    .run();
+}
+
+/** Drops never-sent reminders for a superseded policy after an early review. */
+export async function deleteUnsentRemindersForPolicy(
+  db: D1Database,
+  policyId: string,
+): Promise<void> {
+  await db
+    .prepare("DELETE FROM review_reminders WHERE policy_id = ? AND sent_at IS NULL")
+    .bind(policyId)
+    .run();
+}
+
+export async function listRemindersForPolicy(
+  db: D1Database,
+  policyId: string,
+): Promise<ReviewReminderRecord[]> {
+  const { results } = await db
+    .prepare("SELECT * FROM review_reminders WHERE policy_id = ? ORDER BY scheduled_at ASC")
+    .bind(policyId)
+    .all<ReviewReminderRecord>();
+  return results;
+}
+
 export interface PolicyRecord {
   id: string;
   business_id: string;

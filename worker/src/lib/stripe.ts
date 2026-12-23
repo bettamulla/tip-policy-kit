@@ -5,16 +5,9 @@
  * endpoint secret. No Stripe SDK is needed on Workers.
  */
 
-const DEFAULT_TOLERANCE_SECONDS = 300;
+import { constantTimeEqualHex } from "./crypto";
 
-function constantTimeEqualHex(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i += 1) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
-}
+const DEFAULT_TOLERANCE_SECONDS = 300;
 
 interface ParsedSignature {
   timestamp: number | null;

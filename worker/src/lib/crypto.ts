@@ -81,6 +81,16 @@ export async function verifyPassword(password: string, stored: string): Promise<
 }
 
 /** Random 256-bit opaque token, hex-encoded (64 characters). */
+/** Constant-time comparison for equal-length hex strings (MACs, hashes). */
+export function constantTimeEqualHex(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
 export function generateToken(): string {
   return toHex(crypto.getRandomValues(new Uint8Array(32)));
 }

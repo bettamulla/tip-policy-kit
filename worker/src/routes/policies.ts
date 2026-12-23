@@ -1,6 +1,7 @@
 import { addYearsUtc } from "../lib/dates";
 import {
   createPolicy,
+  deleteUnsentRemindersForPolicy,
   finalisePolicy,
   getConsultationForBusiness,
   getMaxPolicyVersion,
@@ -11,6 +12,7 @@ import {
   type PolicyRecord,
 } from "../lib/db";
 import { renderPdf } from "../lib/pdf";
+import { createRemindersForFinalisedPolicy } from "../lib/reminders";
 import { POLICY_TYPES, renderPolicy, type PolicyType } from "../lib/policy";
 import { parseJsonBody, ValidationError } from "../lib/validation";
 import { requireBusinessOwner } from "../middleware/business";
@@ -46,6 +48,9 @@ export async function handlePoliciesRequest(request: Request, env: Env): Promise
   }
   if (rest.length === 2 && rest[1] === "download" && request.method === "GET") {
     return downloadPolicy(request, env, id);
+  }
+  if (rest.length === 2 && rest[1] === "review" && request.method === "POST") {
+    return recordReview(request, env, id);
   }
 
   return errorResponse("Not found", "NOT_FOUND", 404);
@@ -172,8 +177,69 @@ async function finalisePolicyRoute(request: Request, env: Env, id: string): Prom
   if (!done) {
     return errorResponse("Policy could not be finalised", "POLICY_FINALISED", 409);
   }
+  await createRemindersForFinalisedPolicy(env.DB, id, nextReviewDate, finalisedAt);
   const saved = await getPolicyForBusiness(env.DB, id, owner.business.id);
   return jsonResponse(saved);
+}
+
+/**
+ * Records a completed three-year review by creating the next draft version
+ * from the finalised policy. The earlier version and its sent reminders are
+ * kept as history; unsent reminders for the superseded version are removed.
+ */
+async function recordReview(request: Request, env: Env, id: string): Promise<Response> {
+  const owner = await requireBusinessOwner(request, env);
+  if (isResponse(owner)) return owner;
+
+  const existing = await getPolicyForBusiness(env.DB, id, owner.business.id);
+  if (!existing) return errorResponse("Policy not found", "NOT_FOUND", 404);
+  if (existing.status !== "final") {
+    return errorResponse(
+      "Only a finalised policy can be reviewed",
+      "POLICY_NOT_FINAL",
+      409,
+    );
+  }
+
+  let note: string | null = null;
+  try {
+    const body = await parseJsonBody(request);
+    if (body.note !== undefined && body.note !== null) {
+      if (typeof body.note !== "string" || body.note.length > 2000) {
+        throw new ValidationError("note must be a string of at most 2000 characters");
+      }
+      note = body.note.trim() || null;
+    }
+  } catch (error) {
+    if (error instanceof ValidationError) {
+      return errorResponse(error.message, "VALIDATION_ERROR", 400);
+    }
+    throw error;
+  }
+
+  const now = new Date().toISOString();
+  const version = (await getMaxPolicyVersion(env.DB, owner.business.id, existing.policy_type)) + 1;
+  const reviewSection = [
+    "",
+    "## Review record",
+    "",
+    `Reviewed on ${now.slice(0, 10)}.${note ? ` ${note}` : ""}`,
+    "",
+    `This version was created from version ${existing.version} at its three-year review. The earlier version is preserved in your records.`,
+    "",
+  ].join("\n");
+
+  const policy = await createPolicy(
+    env.DB,
+    owner.business.id,
+    existing.consultation_id,
+    existing.policy_type,
+    version,
+    existing.content + reviewSection,
+    now,
+  );
+  await deleteUnsentRemindersForPolicy(env.DB, existing.id);
+  return jsonResponse(policy, 201);
 }
 
 function downloadFilename(policy: PolicyRecord, extension: string): string {

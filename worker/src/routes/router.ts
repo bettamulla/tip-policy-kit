@@ -3,6 +3,7 @@ import { errorResponse, jsonResponse } from "../middleware/errors";
 import { handleAuthRequest } from "./auth";
 import { handleBusinessRequest } from "./business";
 import { handleConsultationsRequest } from "./consultations";
+import { handleCronRequest } from "./cron";
 import { handlePaymentsRequest } from "./payments";
 import { handlePoliciesRequest } from "./policies";
 
@@ -30,6 +31,9 @@ export async function handleRequest(
   }
   if (path.startsWith("/api/policies")) {
     return handlePoliciesRequest(request, env);
+  }
+  if (path.startsWith("/api/cron/")) {
+    return handleCronRequest(request, env);
   }
 
   return errorResponse("Not found", "NOT_FOUND", 404);

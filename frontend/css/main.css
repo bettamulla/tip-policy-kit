@@ -571,6 +571,20 @@ section {
   border-color: color-mix(in oklab, var(--color-board-type) 40%, var(--color-board));
 }
 
+/* Dashboard */
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-sm);
+}
+
+.section-header h2 {
+  margin-bottom: 0;
+}
+
 /* Consultations */
 .consultation-list {
   display: grid;

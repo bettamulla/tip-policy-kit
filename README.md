@@ -79,6 +79,42 @@ dashboard shell. It is deployed with `wrangler pages deploy frontend`.
 - Registration is available from `login.html`; Milestone 4 will gate account
   creation on verified Stripe payment confirmation.
 
+## Review tracking and reminders (M9)
+
+- **Scheduling:** finalising a policy creates two `review_reminders` rows from
+  its review date: an advance reminder 30 days before and a due reminder on
+  the day. Dates always derive from the policy finalisation date, never the
+  purchase date.
+- **Delivery:** the Workers cron trigger (`0 9 * * *`) runs
+  `processDueReminders`, which emails the business account address via Resend
+  when `EMAIL_API_KEY` and `EMAIL_FROM` are configured. Unconfigured email
+  leaves reminders scheduled (nothing is marked sent), provider errors mark
+  them failed, and successful sends are marked sent so they never repeat.
+- **Manual trigger:** `POST /api/cron/reminders` with
+  `Authorization: Bearer $CRON_SECRET` (or `X-Cron-Secret`), compared in
+  constant time.
+- **Completed reviews:** `POST /api/policies/:id/review` on a finalised policy
+  creates the next draft version with a review record appended, keeps the
+  earlier version, and removes the superseded policy's unsent reminders.
+  Finalising the new version sets its next review date and reminders.
+- **Limitations:** reminders go to the account email; a reminder-settings UI
+  is not implemented yet (would need an approved schema addition).
+
+## Permanent dashboard (M8)
+
+- `dashboard.html` consolidates the business profile, purchase status,
+  consultation history, feedback summaries (draft or published), policy
+  versions with PDF downloads, and the three-year review dates sorted by
+  urgency (due/overdue wording computed from the policy's own review date).
+- The dashboard is a read view with links to the management pages
+  (`consultations.html`, `policies.html`, `summary.html`, `onboarding.html`);
+  all data comes from the existing authenticated API with per-business scoping.
+- Profiles provisioned from a payment show a prompt to complete onboarding
+  until the placeholder business fields are replaced.
+- Missing records (no payment, no summary) are shown as empty states, not
+  errors; only 401 redirects to login and a missing profile redirects to
+  onboarding.
+
 ## Policy generator (M7)
 
 - **Templates** (`worker/src/lib/policy.ts`): proposed, revised and final

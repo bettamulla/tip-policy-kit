@@ -1,10 +1,9 @@
 (function () {
-  const { apiFetch, getToken, setToken, escapeHtml, showStatus } = window.TipPolicyKit || {};
+  const { apiFetch, config, escapeHtml, getToken, setToken, showStatus } = window.TipPolicyKit || {};
   const status = document.getElementById("form-status");
-  const list = document.getElementById("profile-list");
 
   if (!getToken()) {
-    window.location.replace("/login.html");
+    window.location.replace("login.html");
     return;
   }
 
@@ -12,24 +11,74 @@
     try {
       await apiFetch("/api/auth/logout", { method: "POST" });
     } catch {
-      // Clear local session regardless of server response.
+      // Clear the local session regardless of the server response.
     }
     setToken("");
-    window.location.assign("/login.html");
+    window.location.assign("login.html");
   });
 
-  function render(business) {
-    let arrangements = "Not recorded";
-    if (business.tipping_arrangements) {
+  function redirectFor(error) {
+    if (error.status === 401) {
+      setToken("");
+      window.location.replace("login.html");
+      return true;
+    }
+    if (error.status === 404) {
+      window.location.replace("onboarding.html");
+      return true;
+    }
+    return false;
+  }
+
+  function formatDate(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? ""
+      : date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  function daysUntil(value) {
+    return Math.ceil((Date.parse(value) - Date.now()) / 86_400_000);
+  }
+
+  function apiBase() {
+    return (config.apiBaseUrl || "").replace(/\/+$/, "");
+  }
+
+  async function downloadPolicy(id, format) {
+    try {
+      const response = await fetch(`${apiBase()}/api/policies/${id}/download?format=${format}`, {
+        headers: { Authorization: `Bearer ${getToken()}` },
+      });
+      if (!response.ok) throw new Error("Download failed");
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = `tipping-policy.${format === "md" ? "md" : "pdf"}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch {
+      showStatus(status, "Could not download the document", "error");
+    }
+  }
+
+  function renderBusiness(business) {
+    const arrangements = (() => {
+      if (!business.tipping_arrangements) return "Not recorded";
       try {
         const parsed = JSON.parse(business.tipping_arrangements);
-        arrangements = Object.entries(parsed)
-          .map(([key, value]) => `${key.replace(/_/g, " ")}: ${value}`)
-          .join("; ");
+        const parts = Object.entries(parsed).map(
+          ([key, value]) => `${key.replace(/_/g, " ")}: ${value}`,
+        );
+        return parts.length ? parts.join("; ") : "Not recorded";
       } catch {
-        arrangements = "Not recorded";
+        return "Not recorded";
       }
-    }
+    })();
+
     const rows = [
       ["Business name", business.name],
       ["Business type", business.business_type.replace(/_/g, " ")],
@@ -40,26 +89,187 @@
       ["Existing policy status", business.existing_policy_status || "Not recorded"],
       ["Consultation required", business.consultation_required ? "Recorded as required" : "Not recorded"],
     ];
-    list.innerHTML = rows
+    document.getElementById("profile-list").innerHTML = rows
       .map(
         ([label, value]) =>
           `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`,
       )
       .join("");
+
   }
 
-  apiFetch("/api/business")
-    .then(render)
-    .catch((error) => {
-      if (error.status === 404) {
-        window.location.replace("/onboarding.html");
-        return;
-      }
-      if (error.status === 401) {
-        setToken("");
-        window.location.replace("/login.html");
-        return;
-      }
-      showStatus(status, error.message || "Could not load your dashboard", "error");
-    });
+  function renderPayment(payment) {
+    const section = document.getElementById("payment-section");
+    const list = document.getElementById("payment-list");
+    if (!payment || payment.__missing) {
+      section.hidden = true;
+      return;
+    }
+    section.hidden = false;
+    const amount = new Intl.NumberFormat("en-GB", {
+      style: "currency",
+      currency: (payment.currency || "gbp").toUpperCase(),
+    }).format((payment.amount || 0) / 100);
+    const rows = [
+      ["Status", payment.status],
+      ["Amount", amount],
+      ["Recorded", formatDate(payment.created_at)],
+    ];
+    list.innerHTML = rows
+      .map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`)
+      .join("");
+  }
+
+  function renderConsultations(consultations) {
+    const container = document.getElementById("consultation-list");
+    document.getElementById("consultations-empty").hidden = consultations.length > 0;
+    container.innerHTML = consultations
+      .map((item) => {
+        const meta = [item.consultation_type.replace(/_/g, " "), item.status, `${Number(item.submission_count) || 0} responses`].join(", ");
+        return `
+          <article class="consultation-item" data-id="${escapeHtml(item.id)}">
+            <h3>${escapeHtml(item.title)}</h3>
+            <p class="field-hint">${escapeHtml(meta)}. Open ${escapeHtml(formatDate(item.opens_at))} to ${escapeHtml(formatDate(item.closes_at))}.</p>
+            <div class="consultation-actions">
+              <a class="btn btn-secondary btn-compact" href="summary.html?id=${escapeHtml(item.id)}">Summary</a>
+              <a class="btn btn-secondary btn-compact" href="consult.html?id=${escapeHtml(item.id)}" target="_blank" rel="noopener">Staff form</a>
+            </div>
+          </article>`;
+      })
+      .join("");
+  }
+
+  async function renderSummaries(consultations) {
+    const container = document.getElementById("summary-list");
+    const results = await Promise.allSettled(
+      consultations.map((consultation) =>
+        apiFetch(`/api/consultations/${consultation.id}/summary`).then((summary) => ({
+          consultation,
+          summary,
+        })),
+      ),
+    );
+    const items = results
+      .filter((result) => result.status === "fulfilled")
+      .map((result) => result.value);
+
+    document.getElementById("summaries-empty").hidden = items.length > 0;
+    container.innerHTML = items
+      .map(({ consultation, summary }) => {
+        const state = summary.published_at
+          ? `Published ${formatDate(summary.published_at)}`
+          : "Draft, not published";
+        return `
+          <article class="consultation-item" data-id="${escapeHtml(consultation.id)}">
+            <h3>${escapeHtml(consultation.title)}</h3>
+            <p class="field-hint">${escapeHtml(state)}</p>
+            <div class="consultation-actions">
+              <a class="btn btn-secondary btn-compact" href="summary.html?id=${escapeHtml(consultation.id)}">Open summary</a>
+            </div>
+          </article>`;
+      })
+      .join("");
+  }
+
+  function renderPolicies(policies) {
+    const container = document.getElementById("policy-list");
+    document.getElementById("policies-empty").hidden = policies.length > 0;
+    container.innerHTML = policies
+      .map((policy) => {
+        const meta = [
+          policy.policy_type,
+          `version ${policy.version}`,
+          policy.status,
+          policy.next_review_date ? `review by ${formatDate(policy.next_review_date)}` : "",
+        ]
+          .filter(Boolean)
+          .join(", ");
+        return `
+          <article class="consultation-item" data-id="${escapeHtml(policy.id)}">
+            <h3>Tipping policy, ${escapeHtml(policy.policy_type)} v${Number(policy.version)}</h3>
+            <p class="field-hint">${escapeHtml(meta)}</p>
+            <div class="consultation-actions">
+              <button type="button" class="btn btn-secondary btn-compact" data-download="${escapeHtml(policy.id)}" data-format="pdf">Download PDF</button>
+            </div>
+          </article>`;
+      })
+      .join("");
+  }
+
+  function renderReviews(policies) {
+    const container = document.getElementById("review-list");
+    const reviews = policies
+      .filter((policy) => policy.next_review_date)
+      .sort((a, b) => Date.parse(a.next_review_date) - Date.parse(b.next_review_date));
+
+    document.getElementById("reviews-empty").hidden = reviews.length > 0;
+    container.innerHTML = reviews
+      .map((policy) => {
+        const days = daysUntil(policy.next_review_date);
+        const when =
+          days < 0
+            ? `overdue by ${Math.abs(days)} day${Math.abs(days) === 1 ? "" : "s"}`
+            : `due in ${days} day${days === 1 ? "" : "s"}`;
+        return `
+          <article class="consultation-item" data-id="${escapeHtml(policy.id)}">
+            <h3>${escapeHtml(formatDate(policy.next_review_date))}</h3>
+            <p class="field-hint">Three-year review of ${escapeHtml(policy.policy_type)} v${Number(policy.version)}, ${escapeHtml(when)}.</p>
+          </article>`;
+      })
+      .join("");
+  }
+
+  function handleError(error) {
+    if (redirectFor(error)) return;
+    showStatus(status, error.message || "Could not load dashboard", "error");
+  }
+
+  async function load() {
+    let business;
+    try {
+      business = await apiFetch("/api/business");
+    } catch (error) {
+      handleError(error);
+      return;
+    }
+    renderBusiness(business);
+
+    const [consultations, policies, payment] = await Promise.allSettled([
+      apiFetch("/api/consultations"),
+      apiFetch("/api/policies"),
+      apiFetch("/api/payments/status"),
+    ]);
+
+    if (consultations.status === "fulfilled") {
+      const items = consultations.value.consultations;
+      renderConsultations(items);
+      await renderSummaries(items);
+    } else {
+      handleError(consultations.reason);
+    }
+
+    if (policies.status === "fulfilled") {
+      const items = policies.value.policies;
+      renderPolicies(items);
+      renderReviews(items);
+    } else {
+      handleError(policies.reason);
+    }
+
+    if (payment.status === "fulfilled") {
+      renderPayment(payment.value);
+    } else if (payment.reason && payment.reason.status === 404) {
+      renderPayment({ __missing: true });
+    } else if (payment.reason) {
+      handleError(payment.reason);
+    }
+  }
+
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-download]");
+    if (!button) return;
+    downloadPolicy(button.getAttribute("data-download"), button.getAttribute("data-format") || "pdf");
+  });
+
+  load();
 })();

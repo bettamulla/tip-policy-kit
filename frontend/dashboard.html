@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content="Your Tip-Policy Kit business dashboard: profile, consultations, summaries, policy versions and review dates." />
+    <meta name="description" content="Your Tip-Policy Kit dashboard: business profile, consultations, summaries, policy versions and review dates." />
     <title>Dashboard: Tip-Policy Kit</title>
     <link rel="stylesheet" href="css/main.css" />
     <script src="js/config.js" defer></script>
@@ -13,14 +13,13 @@
   <body>
     <header class="site-header">
       <div class="container header-inner">
-        <a class="brand" href="/">Tip-Policy Kit</a>
+        <a class="brand" href="index.html">Tip-Policy Kit</a>
         <nav aria-label="Main navigation">
           <a href="dashboard.html" aria-current="page">Dashboard</a>
           <a href="consultations.html">Consultations</a>
           <a href="policies.html">Policies</a>
           <a href="onboarding.html">Business profile</a>
           <a href="privacy.html">Privacy</a>
-          <a href="terms.html">Terms</a>
           <button class="btn btn-secondary btn-compact" id="logout-button" type="button">Log out</button>
         </nav>
       </div>
@@ -28,20 +27,69 @@
     <main class="container">
       <div class="page-header">
         <h1>Dashboard</h1>
+        <p class="lead">Your business, consultations, summaries and policy records in one place.</p>
       </div>
       <div class="form-status" id="form-status" role="status" aria-live="polite"></div>
+
       <section class="stock panel" id="profile-section" aria-labelledby="profile-title">
-        <h2 id="profile-title">Business profile</h2>
+        <div class="section-header">
+          <h2 id="profile-title">Business profile</h2>
+          <a class="btn btn-secondary btn-compact" href="onboarding.html">Edit profile</a>
+        </div>
         <dl class="profile-list" id="profile-list"></dl>
-        <p class="mt-15">
-          <a class="btn btn-secondary" href="onboarding.html">Edit business profile</a>
+        <p class="field-hint" id="profile-hint" hidden>
+          Some business details are still missing.
+          <a href="onboarding.html">Complete your profile</a> before running a consultation.
         </p>
+      </section>
+
+      <section class="stock panel" id="payment-section" aria-labelledby="payment-title" hidden>
+        <h2 id="payment-title">Purchase</h2>
+        <dl class="profile-list" id="payment-list"></dl>
+      </section>
+
+      <section class="stock panel" id="consultations-section" aria-labelledby="consultations-title">
+        <div class="section-header">
+          <h2 id="consultations-title">Consultation history</h2>
+          <a class="btn btn-secondary btn-compact" href="consultations.html">Manage</a>
+        </div>
+        <p class="field-hint" id="consultations-empty" hidden>
+          No consultations yet. <a href="consultations.html">Start one</a>.
+        </p>
+        <div class="consultation-list" id="consultation-list"></div>
+      </section>
+
+      <section class="stock panel" id="summaries-section" aria-labelledby="summaries-title">
+        <h2 id="summaries-title">Feedback summaries</h2>
+        <p class="field-hint" id="summaries-empty" hidden>
+          No summaries yet. Generate one from a consultation once it has at least 5 responses.
+        </p>
+        <div class="consultation-list" id="summary-list"></div>
+      </section>
+
+      <section class="stock panel" id="policies-section" aria-labelledby="policies-title">
+        <div class="section-header">
+          <h2 id="policies-title">Policy versions</h2>
+          <a class="btn btn-secondary btn-compact" href="policies.html">Manage</a>
+        </div>
+        <p class="field-hint" id="policies-empty" hidden>
+          No policies yet. <a href="policies.html">Generate a draft</a>.
+        </p>
+        <div class="consultation-list" id="policy-list"></div>
+      </section>
+
+      <section class="stock panel" id="reviews-section" aria-labelledby="reviews-title">
+        <h2 id="reviews-title">Review dates</h2>
+        <p class="field-hint" id="reviews-empty" hidden>
+          No review dates yet. Finalise a policy to record its three-year review date.
+        </p>
+        <div class="consultation-list" id="review-list"></div>
       </section>
     </main>
     <footer class="site-footer">
       <div class="container footer-inner">
         <p>© 2026 Tip-Policy Kit. Not legal advice.</p>
-        <div class="footer-links"><a href="/">Home</a> <a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a></div>
+        <div class="footer-links"><a href="index.html">Home</a> <a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a></div>
       </div>
     </footer>
   </body>
