@@ -10,7 +10,7 @@
     "migrations:remote": "wrangler d1 migrations apply tip-policy-kit-db --remote",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --maxWorkers=1"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.13.2",
