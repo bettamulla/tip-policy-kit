@@ -78,7 +78,7 @@ async function exportBusinessData(
   ]);
 
   const payload = {
-    product: "Tip-Policy Kit",
+    product: "Vailmoot: fair tip consultations",
     exported_at: new Date().toISOString(),
     account: { email: user.email },
     business,

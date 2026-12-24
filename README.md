@@ -1,4 +1,4 @@
-# Tip-Policy Kit
+# Vailmoot: fair tip consultations
 
 Tipping-policy consultation and documentation for UK hospitality and service businesses.
 £29 one-off purchase. Self-service SaaS. Not legal advice.

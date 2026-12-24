@@ -1,4 +1,4 @@
-# Tip-Policy Kit — Agent Coordination
+# Vailmoot: fair tip consultations — Agent Coordination
 
 ## Source of truth
 

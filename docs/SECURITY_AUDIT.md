@@ -1,6 +1,6 @@
 # Security Audit (Milestone 10)
 
-Scope: the Tip-Policy Kit Worker API and static frontend in this repository.
+Scope: the Vailmoot: fair tip consultations Worker API and static frontend in this repository.
 Method: automated adversarial tests (`worker/test/security.test.ts`,
 `worker/test/e2e.test.ts` plus the per-feature suites), static frontend checks
 (`tests/frontend.test.mjs`) and manual review against the approved security
