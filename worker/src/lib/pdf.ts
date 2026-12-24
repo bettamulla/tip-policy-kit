@@ -128,7 +128,7 @@ export function renderPdf(markdown: string, title: string): string {
   objects[2] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pages.length} >>`;
   objects[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
   objects[4] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>";
-  objects[5] = `<< /Title (${escapePdfText(toAscii(title))}) /Producer (Vailmoot: fair tip consultations) >>`;
+  objects[5] = `<< /Title (${escapePdfText(toAscii(title))}) /Producer (Vailmoot) >>`;
 
   pages.forEach((lines, index) => {
     const pageId = pageIds[index]!;

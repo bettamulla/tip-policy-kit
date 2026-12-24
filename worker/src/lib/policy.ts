@@ -84,7 +84,7 @@ export function renderPolicy(input: PolicyRenderInput): string {
 
   const arrangementKeys = Object.keys(arrangements);
   if (arrangementKeys.length === 0) {
-    lines.push("The employer has not yet recorded its tipping arrangements in Vailmoot: fair tip consultations.");
+    lines.push("The employer has not yet recorded its tipping arrangements in Vailmoot.");
   } else {
     for (const key of arrangementKeys) {
       lines.push(`- ${ARRANGEMENT_LABELS[key] ?? key.replace(/_/g, " ")}: ${arrangements[key]}`);
@@ -150,11 +150,11 @@ export function renderPolicy(input: PolicyRenderInput): string {
     "",
     "## 7. Review",
     "",
-    "This policy is reviewed at least every three years from the date it is finalised. The next review date is recorded in Vailmoot: fair tip consultations when the policy is finalised, and reminders are sent before it is due.",
+    "This policy is reviewed at least every three years from the date it is finalised. The next review date is recorded in Vailmoot when the policy is finalised, and reminders are sent before it is due.",
     "",
     "## 8. Important notice",
     "",
-    "This document was generated with Vailmoot: fair tip consultations, a documentation tool. It is not legal advice and does not guarantee compliance with the Employment Rights Act 2025 or any other law. The employer remains responsible for carrying out a genuine consultation, considering all feedback and making the final decision. Check current requirements with GOV.UK and Acas guidance, or take qualified advice where the position is uncertain.",
+    "This document was generated with Vailmoot, a documentation tool. It is not legal advice and does not guarantee compliance with the Employment Rights Act 2025 or any other law. The employer remains responsible for carrying out a genuine consultation, considering all feedback and making the final decision. Check current requirements with GOV.UK and Acas guidance, or take qualified advice where the position is uncertain.",
     "",
   );
 

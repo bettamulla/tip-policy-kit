@@ -1,4 +1,4 @@
--- Vailmoot: fair tip consultations — Initial D1 schema
+-- Vailmoot — Initial D1 schema
 -- Source of truth: docs/specs/DATABASE_SCHEMA.md
 -- All IDs are UUID text; all timestamps are ISO 8601 strings.
 

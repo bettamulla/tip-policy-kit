@@ -41,7 +41,7 @@ function reminderEmail(
   reminder: { reminder_type: string; business_name: string; policy_type: string; version: number; next_review_date: string },
 ): { subject: string; text: string } {
   const reviewDate = reminder.next_review_date.slice(0, 10);
-  const dashboard = env.PAGES_ORIGIN ? `${env.PAGES_ORIGIN.replace(/\/+$/, "")}/dashboard.html` : "your Vailmoot: fair tip consultations dashboard";
+  const dashboard = env.PAGES_ORIGIN ? `${env.PAGES_ORIGIN.replace(/\/+$/, "")}/dashboard.html` : "your Vailmoot dashboard";
   const subject =
     reminder.reminder_type === "advance"
       ? `Policy review due soon: ${reminder.business_name}`
@@ -57,7 +57,7 @@ function reminderEmail(
     "",
     `Open your dashboard: ${dashboard}`,
     "",
-    "Vailmoot: fair tip consultations. Not legal advice.",
+    "Vailmoot. Not legal advice.",
   ].join("\n");
   return { subject, text };
 }

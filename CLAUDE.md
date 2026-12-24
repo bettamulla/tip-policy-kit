@@ -1,4 +1,4 @@
-# Vailmoot: fair tip consultations — Agent Coordination
+# Vailmoot — Agent Coordination
 
 ## Source of truth
 
