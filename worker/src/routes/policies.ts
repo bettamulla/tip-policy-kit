@@ -6,6 +6,7 @@ import {
   getConsultationForBusiness,
   getMaxPolicyVersion,
   getPolicyForBusiness,
+  getSubmissionAggregate,
   getSummaryByConsultationId,
   listPoliciesByBusiness,
   updatePolicyContent,
@@ -81,6 +82,7 @@ async function createPolicyRoute(request: Request, env: Env): Promise<Response> 
     let consultationId: string | null = null;
     let consultation = null;
     let summary = null;
+    let responseCount: number | null = null;
     if (body.consultation_id !== undefined && body.consultation_id !== null) {
       if (typeof body.consultation_id !== "string" || !UUID_RE.test(body.consultation_id)) {
         throw new ValidationError("consultation_id must be a consultation UUID");
@@ -89,6 +91,7 @@ async function createPolicyRoute(request: Request, env: Env): Promise<Response> 
       if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
       consultationId = consultation.id;
       summary = await getSummaryByConsultationId(env.DB, consultation.id);
+      responseCount = (await getSubmissionAggregate(env.DB, consultation.id)).total;
     }
 
     const now = new Date().toISOString();
@@ -100,6 +103,7 @@ async function createPolicyRoute(request: Request, env: Env): Promise<Response> 
       policyType,
       version,
       generatedAt: now,
+      responseCount,
     });
 
     const policy = await createPolicy(

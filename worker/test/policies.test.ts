@@ -178,6 +178,79 @@ describe("policy generation", () => {
     expect(foreign.status).toBe(404);
   });
 
+  it("includes invitation, cohort and representative evidence in the document", async () => {
+    const token = await registerOwner();
+    await seedBusiness(token);
+
+    const consultationResponse = await SELF.fetch(`${API}/api/consultations`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({
+        consultation_type: "proposed_policy",
+        title: "Evidence consultation",
+        opens_at: new Date(Date.now() - 60_000).toISOString(),
+        closes_at: new Date(Date.now() + 86_400_000).toISOString(),
+        invite_method: "Staff meeting and noticeboard",
+        notified_at: "2026-12-01",
+        representative_involved: true,
+        representative_name: "Sam Lee",
+        representative_role: "Staff representative",
+        representative_involved_at: "2026-11-20",
+      }),
+    });
+    expect(consultationResponse.status).toBe(201);
+    const consultation = (await consultationResponse.json()) as { id: string };
+
+    const texts = [
+      "I disagree with how tips are split. The share is unfair.",
+      "The distribution is not fair and I am worried.",
+      "I prefer an equal share of the pooled tips.",
+      "Please share them more equally; I support this.",
+      "Happy with the split.",
+    ];
+    for (const text of texts) {
+      await typedEnv.DB.prepare(
+        "INSERT INTO consultation_submissions (id, consultation_id, submission_hash, feedback_text, themes, created_at) VALUES (?, ?, ?, ?, NULL, ?)",
+      )
+        .bind(crypto.randomUUID(), consultation.id, crypto.randomUUID(), text, new Date().toISOString())
+        .run();
+    }
+    expect(
+      (
+        await SELF.fetch(`${API}/api/consultations/${consultation.id}/close`, {
+          method: "POST",
+          headers: auth(token),
+        })
+      ).status,
+    ).toBe(200);
+    const generated = await SELF.fetch(
+      `${API}/api/consultations/${consultation.id}/summary/generate`,
+      { method: "POST", headers: auth(token) },
+    );
+    expect(generated.status).toBe(201);
+
+    const response = await createPolicy(token, {
+      policy_type: "revised",
+      consultation_id: consultation.id,
+    });
+    expect(response.status).toBe(201);
+    const policy = (await response.json()) as Policy;
+    expect(policy.content).toContain("Staff meeting and noticeboard");
+    expect(policy.content).toContain("2026-12-01");
+    expect(policy.content).toContain("10 eligible workers");
+    expect(policy.content).toContain("responses received: 5");
+    expect(policy.content).toContain("50% response rate");
+    expect(policy.content).toContain("Sam Lee");
+    expect(policy.content).toContain("Staff representative");
+    expect(policy.content).toContain("2026-11-20");
+
+    const md = await SELF.fetch(`${API}/api/policies/${policy.id}/download?format=md`, {
+      headers: auth(token),
+    });
+    expect(md.status).toBe(200);
+    expect(await md.text()).toContain("Sam Lee");
+  });
+
   it("validates policy_type", async () => {
     const token = await registerOwner();
     await seedBusiness(token);

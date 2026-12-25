@@ -44,6 +44,8 @@
             </p>
             <p>Open from ${escapeHtml(formatDate(item.opens_at))} to ${escapeHtml(formatDate(item.closes_at))}.</p>
             ${item.representative_name ? `<p class="field-hint">Representative: ${escapeHtml(item.representative_name)}${item.representative_role ? ` (${escapeHtml(item.representative_role)})` : ""}${item.representative_involved_at ? `, involved from ${escapeHtml(formatDate(item.representative_involved_at))}` : ""}</p>` : ""}
+            ${item.invite_method || item.notified_at ? `<p class="field-hint">${item.invite_method ? `Invited via ${escapeHtml(item.invite_method)}` : "Invited"}${item.notified_at ? ` · notified ${escapeHtml(formatDate(item.notified_at))}` : ""}</p>` : ""}
+            ${item.eligible_worker_count ? `<p class="field-hint">Response rate: ${Math.round(((Number(item.submission_count) || 0) / Number(item.eligible_worker_count)) * 100)}%</p>` : ""}
             <div class="consultation-actions">
               <a class="btn btn-secondary btn-compact" href="summary.html?id=${escapeHtml(item.id)}">Summary</a>
               <button type="button" class="btn btn-secondary btn-compact" data-action="copy" data-link="${escapeHtml(publicLink)}">Copy staff link</button>

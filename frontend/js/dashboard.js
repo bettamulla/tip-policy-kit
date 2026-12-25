@@ -138,7 +138,22 @@
     document.getElementById("consultations-empty").hidden = consultations.length > 0;
     container.innerHTML = consultations
       .map((item) => {
-        const meta = [item.consultation_type.replace(/_/g, " "), item.status, `${Number(item.submission_count) || 0} responses`].join(", ");
+        const rate = item.eligible_worker_count
+          ? `${Math.round(((Number(item.submission_count) || 0) / Number(item.eligible_worker_count)) * 100)}% response rate`
+          : null;
+        const invite = [
+          item.invite_method ? `Invited via ${item.invite_method}` : null,
+          item.notified_at ? `notified ${formatDate(item.notified_at)}` : null,
+          rate,
+        ]
+          .filter(Boolean)
+          .join(", ");
+        const meta = [
+          [item.consultation_type.replace(/_/g, " "), item.status, `${Number(item.submission_count) || 0} responses`].join(", "),
+          invite,
+        ]
+          .filter(Boolean)
+          .join(". ");
         return `
           <article class="consultation-item" data-id="${escapeHtml(item.id)}">
             <h3>${escapeHtml(item.title)}</h3>
