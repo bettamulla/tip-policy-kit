@@ -66,7 +66,7 @@
       themeList.innerHTML = data.themes
         .map((theme) => {
           const counts = `${theme.responses} responses: ${theme.agree} agreeing, ${theme.disagree} disagreeing, ${theme.neutral} neutral`;
-          const outcome = outcomes[theme.theme] || "";
+const outcome = outcomes[theme.theme] || "";
           if (isEmployer && !data.published_at) {
             return `<li>${escapeHtml(theme.label)} (${escapeHtml(counts)})
               <div class="field mt-1">
