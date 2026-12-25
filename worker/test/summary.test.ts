@@ -303,4 +303,53 @@ describe("summary access and publication", () => {
       expect(response.status).toBe(400);
     }
   });
+
+  it("stores owner theme outcomes, hides them until publication, then shows staff", async () => {
+    const { token, id } = await setup();
+    await generate(token, id);
+
+    const put = await SELF.fetch(`${API}/api/consultations/${id}/summary/outcomes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({
+        theme: "distribution",
+        response_text: "We will keep the pool but weight shares by hours worked.",
+      }),
+    });
+    expect(put.status).toBe(200);
+    expect((await put.json()) as { theme_outcomes: Record<string, string> }).toMatchObject({
+      theme_outcomes: { distribution: "We will keep the pool but weight shares by hours worked." },
+    });
+
+    const badTheme = await SELF.fetch(`${API}/api/consultations/${id}/summary/outcomes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({ theme: "nonsense", response_text: "x" }),
+    });
+    expect(badTheme.status).toBe(400);
+
+    expect((await SELF.fetch(`${API}/api/consultations/${id}/summary`)).status).toBe(404);
+
+    expect(
+      (
+        await SELF.fetch(`${API}/api/consultations/${id}/summary/publish`, {
+          method: "POST",
+          headers: auth(token),
+        })
+      ).status,
+    ).toBe(200);
+
+    const anon = await SELF.fetch(`${API}/api/consultations/${id}/summary`);
+    expect(anon.status).toBe(200);
+    expect((await anon.json()) as { theme_outcomes: Record<string, string> }).toMatchObject({
+      theme_outcomes: { distribution: "We will keep the pool but weight shares by hours worked." },
+    });
+
+    const late = await SELF.fetch(`${API}/api/consultations/${id}/summary/outcomes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({ theme: "distribution", response_text: "Too late." }),
+    });
+    expect(late.status).toBe(409);
+  });
 });

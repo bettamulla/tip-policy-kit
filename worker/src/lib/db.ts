@@ -848,6 +848,54 @@ export async function hasConfirmedPayment(db: D1Database, businessId: string): P
   return row !== null;
 }
 
+export interface ThemeOutcomeRecord {
+  consultation_id: string;
+  theme: string;
+  response_text: string;
+  updated_at: string;
+}
+
+/** Owner-written response/outcome for one consultation theme point. */
+export async function upsertThemeOutcome(
+  db: D1Database,
+  consultationId: string,
+  theme: string,
+  responseText: string,
+  now: string,
+): Promise<void> {
+  await db
+    .prepare(
+      "INSERT INTO consultation_theme_outcomes (consultation_id, theme, response_text, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(consultation_id, theme) DO UPDATE SET response_text = excluded.response_text, updated_at = excluded.updated_at",
+    )
+    .bind(consultationId, theme, responseText, now)
+    .run();
+}
+
+export async function deleteThemeOutcome(
+  db: D1Database,
+  consultationId: string,
+  theme: string,
+): Promise<void> {
+  await db
+    .prepare("DELETE FROM consultation_theme_outcomes WHERE consultation_id = ? AND theme = ?")
+    .bind(consultationId, theme)
+    .run();
+}
+
+/** Map of theme id -> owner-written outcome text for a consultation. */
+export async function listThemeOutcomes(
+  db: D1Database,
+  consultationId: string,
+): Promise<Record<string, string>> {
+  const { results } = await db
+    .prepare("SELECT theme, response_text FROM consultation_theme_outcomes WHERE consultation_id = ?")
+    .bind(consultationId)
+    .all<ThemeOutcomeRecord>();
+  const outcomes: Record<string, string> = {};
+  for (const row of results) outcomes[row.theme] = row.response_text;
+  return outcomes;
+}
+
 /**
  * Creates a placeholder business for a paying customer unless one already
  * exists for the user. NOT NULL profile fields are filled with explicit

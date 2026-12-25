@@ -44,12 +44,22 @@
     publishButton.hidden = !isEmployer || Boolean(data.published_at);
     editor.value = data.summary_text;
 
-    if (isEmployer && Array.isArray(data.themes)) {
+    const outcomes = data.theme_outcomes || {};
+    if (Array.isArray(data.themes) && (isEmployer || Object.keys(outcomes).length > 0)) {
       themesBlock.hidden = false;
       themeList.innerHTML = data.themes
         .map((theme) => {
           const counts = `${theme.responses} responses: ${theme.agree} agreeing, ${theme.disagree} disagreeing, ${theme.neutral} neutral`;
-          return `<li>${escapeHtml(theme.label)} (${escapeHtml(counts)})</li>`;
+          const outcome = outcomes[theme.theme] || "";
+          if (isEmployer && !data.published_at) {
+            return `<li>${escapeHtml(theme.label)} (${escapeHtml(counts)})
+              <div class="field mt-1">
+                <label for="outcome-${escapeHtml(theme.theme)}">Your response and outcome — shown to staff once published</label>
+                <textarea id="outcome-${escapeHtml(theme.theme)}" data-outcome-theme="${escapeHtml(theme.theme)}" rows="3" maxlength="2000">${escapeHtml(outcome)}</textarea>
+                <button type="button" class="btn btn-secondary btn-compact" data-outcome-save="${escapeHtml(theme.theme)}">Save outcome</button>
+              </div></li>`;
+          }
+          return `<li>${escapeHtml(theme.label)} (${escapeHtml(counts)})${outcome ? `<br />${escapeHtml(outcome)}` : ""}</li>`;
         })
         .join("");
     }
@@ -121,6 +131,26 @@
     } catch (error) {
       if (handleAuthError(error)) return;
       showStatus(status, error.message || "Could not publish the summary", "error");
+    }
+  });
+
+  themeList.addEventListener("click", async (event) => {
+    const button = event.target.closest("button[data-outcome-save]");
+    if (!button) return;
+    const theme = button.getAttribute("data-outcome-save");
+    const field = themeList.querySelector(`textarea[data-outcome-theme="${theme}"]`);
+    if (!field) return;
+    showStatus(status, "", "");
+    try {
+      await apiFetch(`/api/consultations/${consultationId}/summary/outcomes`, {
+        method: "PUT",
+        body: { theme, response_text: field.value },
+      });
+      showStatus(status, "Outcome saved.", "success");
+      await loadSummary();
+    } catch (error) {
+      if (handleAuthError(error)) return;
+      showStatus(status, error.message || "Could not save the outcome", "error");
     }
   });
 
