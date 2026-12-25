@@ -9,6 +9,7 @@ import {
   isUniqueConstraintError,
   toPublicUser,
 } from "../lib/db";
+import { sendTransactionalEmail } from "../lib/email";
 import {
   parseJsonBody,
   validateEmail,
@@ -130,10 +131,33 @@ async function forgotPassword(request: Request, env: Env): Promise<Response> {
       const expiresAt = new Date(Date.parse(now) + RESET_TOKEN_LIFETIME_MS).toISOString();
       await createResetToken(env.DB, user.id, tokenHash, expiresAt, now);
 
-      // Email sending is out of scope for M2. Local development only: opt-in
-      // via DEV_LOG_RESET_TOKENS=true in .dev.vars, never set in production.
+      // Local development only: opt-in via DEV_LOG_RESET_TOKENS=true.
       if (env.DEV_LOG_RESET_TOKENS === "true") {
         console.log(`[DEV ONLY] Password reset link token for ${email}: ${token}`);
+      }
+
+      const base = env.PAGES_ORIGIN?.replace(/\/+$/, "");
+      const text = [
+        "You (or someone using your email) asked to reset the password for your Vailmoot account.",
+        "",
+        "Set a new password here:",
+        base
+          ? `${base}/login.html?token=${token}`
+          : "(open the Vailmoot login page and choose Reset password)",
+        "",
+        "Or paste this reset token into the reset form:",
+        token,
+        "",
+        "The token expires in 1 hour. If you did not ask for this, ignore this email.",
+      ].join("\n");
+      const delivered = await sendTransactionalEmail(
+        env,
+        email,
+        "Reset your Vailmoot password",
+        text,
+      );
+      if (delivered !== "sent") {
+        console.warn(`Password reset email not delivered (${delivered}) for ${email}`);
       }
     }
 
