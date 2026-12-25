@@ -58,6 +58,7 @@ describe("D1 initial schema", () => {
       "businesses",
       "consultation_submissions",
       "consultation_summaries",
+      "consultation_theme_outcomes",
       "consultations",
       "password_reset_tokens",
       "payments",
