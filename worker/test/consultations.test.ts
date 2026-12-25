@@ -45,6 +45,12 @@ async function seedBusiness(token: string): Promise<void> {
     ),
   );
   expect(response.status).toBe(200);
+  const business = (await response.json()) as { id: string };
+  await typedEnv.DB.prepare(
+    "INSERT INTO payments (id, business_id, stripe_session_id, stripe_payment_intent, amount, currency, status, created_at) VALUES (?, ?, ?, NULL, 2900, 'gbp', 'confirmed', ?)",
+  )
+    .bind(crypto.randomUUID(), business.id, `cs_test_${crypto.randomUUID()}`, new Date().toISOString())
+    .run();
 }
 
 async function createConsultation(
@@ -190,7 +196,7 @@ describe("consultation management", () => {
     const consultation = await createConsultation(ownerToken);
 
     const otherToken = await registerOwner("owner-b@example.co.uk");
-    await SELF.fetch(
+    const otherPut = await SELF.fetch(
       `${API}/api/business`,
       jsonInit(
         "PUT",
@@ -204,6 +210,12 @@ describe("consultation management", () => {
         otherToken,
       ),
     );
+    const otherBusiness = (await otherPut.json()) as { id: string };
+    await typedEnv.DB.prepare(
+      "INSERT INTO payments (id, business_id, stripe_session_id, stripe_payment_intent, amount, currency, status, created_at) VALUES (?, ?, ?, NULL, 2900, 'gbp', 'confirmed', ?)",
+    )
+      .bind(crypto.randomUUID(), otherBusiness.id, `cs_test_${crypto.randomUUID()}`, new Date().toISOString())
+      .run();
 
     const get = await SELF.fetch(`${API}/api/consultations/${consultation.id}`, {
       headers: { Authorization: `Bearer ${otherToken}` },

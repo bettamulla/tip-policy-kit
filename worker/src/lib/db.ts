@@ -824,6 +824,15 @@ export async function getLatestPaymentByBusinessId(
   );
 }
 
+/** True when the business has at least one Stripe-confirmed payment. */
+export async function hasConfirmedPayment(db: D1Database, businessId: string): Promise<boolean> {
+  const row = await db
+    .prepare("SELECT 1 AS ok FROM payments WHERE business_id = ? AND status = 'confirmed' LIMIT 1")
+    .bind(businessId)
+    .first();
+  return row !== null;
+}
+
 /**
  * Creates a placeholder business for a paying customer unless one already
  * exists for the user. NOT NULL profile fields are filled with explicit

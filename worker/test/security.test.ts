@@ -37,6 +37,12 @@ async function seedBusiness(token: string, name: string): Promise<void> {
     }),
   });
   expect(response.status).toBe(200);
+  const business = (await response.json()) as { id: string };
+  await typedEnv.DB.prepare(
+    "INSERT INTO payments (id, business_id, stripe_session_id, stripe_payment_intent, amount, currency, status, created_at) VALUES (?, ?, ?, NULL, 2900, 'gbp', 'confirmed', ?)",
+  )
+    .bind(crypto.randomUUID(), business.id, `cs_test_${crypto.randomUUID()}`, new Date().toISOString())
+    .run();
 }
 
 async function createConsultation(token: string, title = "Security consultation"): Promise<string> {
