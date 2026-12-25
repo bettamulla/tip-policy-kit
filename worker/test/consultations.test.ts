@@ -213,6 +213,47 @@ describe("consultation management", () => {
     expect(body.response_rate).toBe(0);
   });
 
+  it("records representative details and validates them", async () => {
+    const token = await registerOwner();
+    await seedBusiness(token);
+    const consultation = await createConsultation(token, {
+      representative_involved: true,
+      representative_name: "Sam Lee",
+      representative_role: "Staff representative",
+      representative_involved_at: "2026-11-20",
+    });
+    expect(consultation).toMatchObject({
+      representative_involved: 1,
+      representative_name: "Sam Lee",
+      representative_role: "Staff representative",
+    });
+    expect((consultation as unknown as Record<string, unknown>).representative_involved_at).toBe(
+      "2026-11-20T00:00:00.000Z",
+    );
+
+    const detail = await SELF.fetch(`${API}/api/consultations/${consultation.id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(await detail.json()).toMatchObject({ representative_name: "Sam Lee" });
+
+    const base = {
+      consultation_type: "proposed_policy",
+      title: "Bad representative payload",
+      opens_at: new Date(Date.now() - 1000).toISOString(),
+      closes_at: new Date(Date.now() + 86_400_000).toISOString(),
+    };
+    const badDate = await SELF.fetch(
+      `${API}/api/consultations`,
+      jsonInit("POST", { ...base, representative_involved_at: "not-a-date" }, token),
+    );
+    expect(badDate.status).toBe(400);
+    const badName = await SELF.fetch(
+      `${API}/api/consultations`,
+      jsonInit("POST", { ...base, representative_name: "x".repeat(201) }, token),
+    );
+    expect(badName.status).toBe(400);
+  });
+
   it("rejects invalid payloads", async () => {
     const token = await registerOwner();
     await seedBusiness(token);

@@ -43,6 +43,7 @@
               ${escapeHtml(formatType(item.consultation_type))} · ${escapeHtml(item.status)} · responses: ${Number(item.submission_count) || 0}${item.eligible_worker_count ? ` of ${Number(item.eligible_worker_count)} in cohort` : ""}
             </p>
             <p>Open from ${escapeHtml(formatDate(item.opens_at))} to ${escapeHtml(formatDate(item.closes_at))}.</p>
+            ${item.representative_name ? `<p class="field-hint">Representative: ${escapeHtml(item.representative_name)}${item.representative_role ? ` (${escapeHtml(item.representative_role)})` : ""}${item.representative_involved_at ? `, involved from ${escapeHtml(formatDate(item.representative_involved_at))}` : ""}</p>` : ""}
             <div class="consultation-actions">
               <a class="btn btn-secondary btn-compact" href="summary.html?id=${escapeHtml(item.id)}">Summary</a>
               <button type="button" class="btn btn-secondary btn-compact" data-action="copy" data-link="${escapeHtml(publicLink)}">Copy staff link</button>
@@ -85,6 +86,9 @@
           opens_at: toIso(fields.opens_at),
           closes_at: toIso(fields.closes_at),
           representative_involved: form.elements.representative_involved.checked,
+          representative_name: fields.representative_name?.trim() || null,
+          representative_role: fields.representative_role?.trim() || null,
+          representative_involved_at: fields.representative_involved_at || null,
           invite_method: fields.invite_method?.trim() || null,
           notified_at: fields.notified_at || null,
         },
