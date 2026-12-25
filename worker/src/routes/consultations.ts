@@ -128,6 +128,23 @@ function validateConsultationInput(
       ? null
       : String(rawDescription).trim() || null;
 
+  const rawInvite = body.invite_method ?? existing?.invite_method;
+  if (rawInvite !== undefined && rawInvite !== null) {
+    if (typeof rawInvite !== "string" || rawInvite.length > 200) {
+      throw new ValidationError("invite_method must be at most 200 characters");
+    }
+  }
+  const inviteMethod =
+    rawInvite === undefined || rawInvite === null || String(rawInvite).trim() === ""
+      ? null
+      : String(rawInvite).trim();
+
+  const rawNotified = body.notified_at ?? existing?.notified_at;
+  const notifiedAt =
+    rawNotified === undefined || rawNotified === null || rawNotified === ""
+      ? null
+      : parseIsoDate(rawNotified, "notified_at");
+
   return {
     consultation_type: consultationType,
     title: rawTitle.trim(),
@@ -135,6 +152,8 @@ function validateConsultationInput(
     opens_at: opensAt,
     closes_at: closesAt,
     representative_involved: representative ? 1 : 0,
+    invite_method: inviteMethod,
+    notified_at: notifiedAt,
   };
 }
 
@@ -156,6 +175,7 @@ async function createConsultationRoute(request: Request, env: Env): Promise<Resp
       owner.business.id,
       input,
       new Date().toISOString(),
+      owner.business.worker_count,
     );
     return jsonResponse(consultation, 201);
   } catch (error) {
@@ -172,9 +192,12 @@ async function getConsultation(request: Request, env: Env, id: string): Promise<
   const consultation = await getConsultationForBusiness(env.DB, id, owner.business.id);
   if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
   const aggregate = await getSubmissionAggregate(env.DB, id);
+  const eligible = consultation.eligible_worker_count;
   return jsonResponse({
     ...consultation,
     submission_count: aggregate.total,
+    response_rate:
+      eligible && eligible > 0 ? Math.round((aggregate.total / eligible) * 100) / 100 : null,
   });
 }
 
@@ -199,6 +222,8 @@ async function updateConsultationRoute(request: Request, env: Env, id: string): 
         opens_at: input.opens_at,
         closes_at: input.closes_at,
         representative_involved: input.representative_involved,
+        invite_method: input.invite_method,
+        notified_at: input.notified_at,
       },
       new Date().toISOString(),
     );

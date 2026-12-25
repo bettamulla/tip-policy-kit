@@ -169,6 +169,50 @@ describe("consultation management", () => {
     expect(await detail.json()).toMatchObject({ id: created.id, submission_count: 0 });
   });
 
+  it("snapshots the cohort and invite evidence, and stamps closed_at on close", async () => {
+    const token = await registerOwner();
+    await seedBusiness(token);
+    const consultation = await createConsultation(token, {
+      invite_method: "Staff meeting and noticeboard",
+      notified_at: "2026-12-01",
+    });
+    expect(consultation).toMatchObject({
+      eligible_worker_count: 8,
+      invite_method: "Staff meeting and noticeboard",
+    });
+    expect((consultation as unknown as Record<string, unknown>).notified_at).toBe(
+      "2026-12-01T00:00:00.000Z",
+    );
+    expect((consultation as unknown as Record<string, unknown>).closed_at).toBeNull();
+
+    const bad = await SELF.fetch(
+      `${API}/api/consultations`,
+      jsonInit(
+        "POST",
+        {
+          consultation_type: "proposed_policy",
+          title: "Bad invite",
+          opens_at: new Date(Date.now() - 1000).toISOString(),
+          closes_at: new Date(Date.now() + 86_400_000).toISOString(),
+          invite_method: "x".repeat(201),
+        },
+        token,
+      ),
+    );
+    expect(bad.status).toBe(400);
+
+    await SELF.fetch(`${API}/api/consultations/${consultation.id}/close`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const detail = await SELF.fetch(`${API}/api/consultations/${consultation.id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const body = (await detail.json()) as Record<string, unknown>;
+    expect(body.closed_at).toBeTruthy();
+    expect(body.response_rate).toBe(0);
+  });
+
   it("rejects invalid payloads", async () => {
     const token = await registerOwner();
     await seedBusiness(token);

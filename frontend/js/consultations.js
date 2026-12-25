@@ -40,7 +40,7 @@
           <article class="stock panel consultation-item" data-id="${escapeHtml(item.id)}">
             <h3>${escapeHtml(item.title)}</h3>
             <p class="field-hint">
-              ${escapeHtml(formatType(item.consultation_type))} · ${escapeHtml(item.status)} · responses: ${Number(item.submission_count) || 0}
+              ${escapeHtml(formatType(item.consultation_type))} · ${escapeHtml(item.status)} · responses: ${Number(item.submission_count) || 0}${item.eligible_worker_count ? ` of ${Number(item.eligible_worker_count)} in cohort` : ""}
             </p>
             <p>Open from ${escapeHtml(formatDate(item.opens_at))} to ${escapeHtml(formatDate(item.closes_at))}.</p>
             <div class="consultation-actions">
@@ -85,6 +85,8 @@
           opens_at: toIso(fields.opens_at),
           closes_at: toIso(fields.closes_at),
           representative_involved: form.elements.representative_involved.checked,
+          invite_method: fields.invite_method?.trim() || null,
+          notified_at: fields.notified_at || null,
         },
       });
       form.reset();
