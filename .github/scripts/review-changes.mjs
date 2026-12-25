@@ -9,7 +9,7 @@
 // a PR comment. No LLM or external API key is required.
 
 import { execFileSync, execSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, appendFileSync } from "node:fs";
 import path from "node:path";
 
 const ROOT = process.cwd();
@@ -157,6 +157,8 @@ function categorize(files) {
       categories.tests.push(file);
     } else if (file.startsWith("frontend/")) {
       categories.frontend.push(file);
+    } else if (file.startsWith(".github/workflows/")) {
+      categories.ci.push(file);
     } else if (
       file.startsWith(".github/") ||
       file === "package.json" ||
@@ -165,8 +167,6 @@ function categorize(files) {
       file.startsWith("worker/") && (file === "wrangler.toml" || file === "vitest.config.ts")
     ) {
       categories.configs.push(file);
-    } else if (file === ".github/workflows/review.yml" || file === ".github/workflows/ci.yml") {
-      categories.ci.push(file);
     } else if (file.startsWith("docs/")) {
       categories.docs.push(file);
     } else {
@@ -274,7 +274,7 @@ function writeStepSummary(report) {
   const summaryPath = process.env.GITHUB_STEP_SUMMARY;
   if (summaryPath) {
     try {
-      require("node:fs").appendFileSync(summaryPath, report + "\n");
+      appendFileSync(summaryPath, report + "\n");
     } catch {
       // non-fatal
     }
@@ -290,8 +290,9 @@ function postPrComment(report) {
       encoding: "utf8",
       stdio: ["pipe", "inherit", "inherit"],
     });
-  } catch {
+  } catch (err) {
     // non-fatal: GITHUB_TOKEN may lack permission or gh may not be installed
+    console.warn("PR comment not posted (gh unauthenticated or not installed)");
   }
 }
 

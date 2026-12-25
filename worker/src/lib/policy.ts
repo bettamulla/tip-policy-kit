@@ -154,7 +154,7 @@ export function renderPolicy(input: PolicyRenderInput): string {
     "",
     "## 8. Important notice",
     "",
-    "This document was generated with the Vailmoot service, a documentation tool. It is not legal advice and does not guarantee compliance with the Employment Rights Act 2025 or any other law. The employer remains responsible for carrying out a genuine consultation, considering all feedback and making the final decision. Check current requirements with GOV.UK and Acas guidance, or take qualified advice where the position is uncertain.",
+    "This document was generated with Vailmoot, a documentation tool. It is not legal advice and does not guarantee compliance with the Employment Rights Act 2025 or any other law. The employer remains responsible for carrying out a genuine consultation, considering all feedback and making the final decision. Check current requirements with GOV.UK and Acas guidance, or take qualified advice where the position is uncertain.",
     "",
   );
 
