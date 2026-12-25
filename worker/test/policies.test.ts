@@ -148,6 +148,12 @@ describe("policy generation", () => {
         .bind(crypto.randomUUID(), consultation.id, crypto.randomUUID(), text, new Date().toISOString())
         .run();
     }
+    const closed = await SELF.fetch(`${API}/api/consultations/${consultation.id}/close`, {
+      method: "POST",
+      headers: auth(token),
+    });
+    expect(closed.status).toBe(200);
+
     const generated = await SELF.fetch(
       `${API}/api/consultations/${consultation.id}/summary/generate`,
       { method: "POST", headers: auth(token) },

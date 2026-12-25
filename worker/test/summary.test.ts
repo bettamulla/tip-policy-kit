@@ -93,6 +93,7 @@ async function setup(responses = RESPONSES): Promise<{ token: string; id: string
   await seedBusiness(token);
   const consultation = await createConsultation(token);
   await seedResponses(consultation.id, responses);
+  await closeConsultation(token, consultation.id);
   return { token, id: consultation.id };
 }
 
@@ -115,6 +116,7 @@ describe("summary generation", () => {
     await seedBusiness(token);
     const consultation = await createConsultation(token);
     await seedResponses(consultation.id, RESPONSES.slice(0, 4));
+    await closeConsultation(token, consultation.id);
 
     const response = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/generate`, {
       method: "POST",
@@ -122,6 +124,27 @@ describe("summary generation", () => {
     });
     expect(response.status).toBe(400);
     expect((await response.json()) as { code: string }).toMatchObject({ code: "NOT_ENOUGH_RESPONSES" });
+  });
+
+  it("rejects generation and publication while the consultation is open", async () => {
+    const token = await registerOwner();
+    await seedBusiness(token);
+    const consultation = await createConsultation(token);
+    await seedResponses(consultation.id, RESPONSES);
+
+    const generateResponse = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/generate`, {
+      method: "POST",
+      headers: auth(token),
+    });
+    expect(generateResponse.status).toBe(409);
+    expect((await generateResponse.json()) as { code: string }).toMatchObject({ code: "CONSULTATION_OPEN" });
+
+    const publish = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/publish`, {
+      method: "POST",
+      headers: auth(token),
+    });
+    expect(publish.status).toBe(409);
+    expect((await publish.json()) as { code: string }).toMatchObject({ code: "CONSULTATION_OPEN" });
   });
 
   it("enforces k-anonymity and never includes raw feedback", async () => {
@@ -141,7 +164,8 @@ describe("summary generation", () => {
 
     const distribution = body.themes.find((theme) => theme.theme === "distribution")!;
     expect(distribution).toMatchObject({ responses: 5, included: true, agree: 3, disagree: 2 });
-    expect(body.themes.filter((theme) => theme.included)).toHaveLength(1);
+    expect(body.themes).toHaveLength(1);
+    expect(body.themes.every((theme) => theme.included)).toBe(true);
     expect(body.suppressed_themes).toBe(2);
     expect(body.agreement_areas).toContain("How tips are shared");
     expect(body.published).toBe(false);
@@ -208,13 +232,6 @@ describe("summary access and publication", () => {
     const { token, id } = await setup();
     await generate(token, id);
 
-    const early = await SELF.fetch(`${API}/api/consultations/${id}/summary/publish`, {
-      method: "POST",
-      headers: auth(token),
-    });
-    expect(early.status).toBe(409);
-
-    await closeConsultation(token, id);
     const publish = await SELF.fetch(`${API}/api/consultations/${id}/summary/publish`, {
       method: "POST",
       headers: auth(token),
@@ -255,7 +272,6 @@ describe("summary access and publication", () => {
     expect(edit.status).toBe(200);
     expect(await edit.json()).toMatchObject({ summary_text: "Edited by the employer before publishing." });
 
-    await closeConsultation(token, id);
     await SELF.fetch(`${API}/api/consultations/${id}/summary/publish`, {
       method: "POST",
       headers: auth(token),

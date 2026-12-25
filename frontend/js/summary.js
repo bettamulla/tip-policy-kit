@@ -49,7 +49,7 @@
       themeList.innerHTML = data.themes
         .map((theme) => {
           const counts = `${theme.responses} responses: ${theme.agree} agreeing, ${theme.disagree} disagreeing, ${theme.neutral} neutral`;
-          return `<li>${escapeHtml(theme.label)} (${escapeHtml(counts)})${theme.included ? "" : " (suppressed)"}</li>`;
+          return `<li>${escapeHtml(theme.label)} (${escapeHtml(counts)})</li>`;
         })
         .join("");
     }

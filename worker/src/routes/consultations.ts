@@ -175,8 +175,6 @@ async function getConsultation(request: Request, env: Env, id: string): Promise<
   return jsonResponse({
     ...consultation,
     submission_count: aggregate.total,
-    first_submitted_at: aggregate.first_submitted_at,
-    last_submitted_at: aggregate.last_submitted_at,
   });
 }
 
@@ -234,8 +232,6 @@ async function listSubmissions(request: Request, env: Env, id: string): Promise<
   const aggregate = await getSubmissionAggregate(env.DB, id);
   return jsonResponse({
     total: aggregate.total,
-    first_submitted_at: aggregate.first_submitted_at,
-    last_submitted_at: aggregate.last_submitted_at,
     k_min: K_MIN,
     meets_disclosure_threshold: aggregate.total >= K_MIN,
     note: "Individual responses are never shown. Themes and agreement are produced in the anonymised summary.",
@@ -286,15 +282,15 @@ function publicSummaryView(record: ConsultationSummaryRecord): Record<string, un
   };
 }
 
-/** Employer shape: all counted themes (still no raw feedback text). */
+/** Employer shape: included themes only (still no raw feedback text). */
 function ownerSummaryView(record: ConsultationSummaryRecord): Record<string, unknown> {
-  const themes = parseThemes(record);
+  const allThemes = parseThemes(record);
   return {
     id: record.id,
     consultation_id: record.consultation_id,
     summary_text: record.summary_text,
-    themes,
-    suppressed_themes: themes.filter((theme) => !theme.included).length,
+    themes: allThemes.filter((theme) => theme.included),
+    suppressed_themes: allThemes.filter((theme) => !theme.included).length,
     agreement_areas: record.agreement_areas,
     disagreement_areas: record.disagreement_areas,
     published: record.published_at !== null,
@@ -368,6 +364,13 @@ async function generateSummaryRoute(request: Request, env: Env, id: string): Pro
   const existing = await getSummaryByConsultationId(env.DB, id);
   if (existing?.published_at) {
     return errorResponse("The published summary cannot be regenerated", "SUMMARY_PUBLISHED", 409);
+  }
+  if (consultation.status === "open") {
+    return errorResponse(
+      "Close the consultation before generating its summary",
+      "CONSULTATION_OPEN",
+      409,
+    );
   }
 
   const responses = await getSubmissionTexts(env.DB, id);
