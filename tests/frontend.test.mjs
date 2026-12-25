@@ -159,3 +159,14 @@ test("stylesheet keeps the Hallmark floor: tokens, no slop transitions, reduced 
   assert.match(headers, /X-Content-Type-Options: nosniff/);
   assert.match(headers, /X-Frame-Options: DENY/);
 });
+
+test("payment-required errors offer a checkout button", () => {
+  const api = read("js/api.js");
+  assert.match(api, /showPaymentRequired/);
+  assert.match(api, /\/api\/payments\/link/);
+  for (const page of ["js/consultations.js", "js/dashboard.js", "js/policies.js", "js/summary.js"]) {
+    const src = read(page);
+    assert.match(src, /PAYMENT_REQUIRED/, page);
+    assert.match(src, /showPaymentRequired/, page);
+  }
+});

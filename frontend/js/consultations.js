@@ -1,5 +1,5 @@
 (function () {
-  const { apiFetch, escapeHtml, getToken, setToken, showStatus } = window.TipPolicyKit || {};
+  const { apiFetch, escapeHtml, getToken, setToken, showPaymentRequired, showStatus } = window.TipPolicyKit || {};
   const status = document.getElementById("form-status");
   const form = document.getElementById("create-form");
   const list = document.getElementById("consultation-list");
@@ -69,7 +69,7 @@
         showStatus(status, "Complete your business profile first.", "error");
         return;
       }
-      showStatus(status, error.message || "Could not load consultations", "error");
+      if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not load consultations", "error"); }
     }
   }
 
@@ -100,7 +100,7 @@
       await load();
     } catch (error) {
       if (handleAuthError(error)) return;
-      showStatus(status, error.message || "Could not create the consultation", "error");
+      if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not create the consultation", "error"); }
     }
   });
 
@@ -129,7 +129,7 @@
         await load();
       } catch (error) {
         if (handleAuthError(error)) return;
-        showStatus(status, error.message || "Could not close the consultation", "error");
+        if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not close the consultation", "error"); }
       }
     }
   });

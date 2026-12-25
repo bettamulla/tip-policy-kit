@@ -75,6 +75,32 @@
     }
   }
 
+  /**
+   * PAYMENT_REQUIRED guidance: fetch the public Payment Link and render a
+   * checkout button in the status area; fall back to the pricing section.
+   */
+  async function showPaymentRequired(element) {
+    if (!element) return;
+    element.textContent = "This workspace feature needs a completed payment. ";
+    element.setAttribute("data-kind", "error");
+    let href = "index.html#pricing";
+    let label = "See pricing";
+    try {
+      const data = await apiFetch("/api/payments/link");
+      if (data && data.url) {
+        href = data.url;
+        label = "Pay £29 to continue";
+      }
+    } catch {
+      // Payment link unavailable; the pricing fallback below still guides the user.
+    }
+    const link = document.createElement("a");
+    link.href = href;
+    link.className = "btn btn-primary btn-compact";
+    link.textContent = label;
+    element.appendChild(link);
+  }
+
   window.TipPolicyKit = {
     config,
     getToken,
@@ -82,5 +108,6 @@
     apiFetch,
     escapeHtml,
     showStatus,
+    showPaymentRequired,
   };
 })();

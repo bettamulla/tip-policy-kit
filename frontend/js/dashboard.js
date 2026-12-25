@@ -1,5 +1,5 @@
 (function () {
-  const { apiFetch, config, escapeHtml, getToken, setToken, showStatus } = window.TipPolicyKit || {};
+  const { apiFetch, config, escapeHtml, getToken, setToken, showPaymentRequired, showStatus } = window.TipPolicyKit || {};
   const status = document.getElementById("form-status");
 
   if (!getToken()) {
@@ -249,7 +249,7 @@
 
   function handleError(error) {
     if (redirectFor(error)) return;
-    showStatus(status, error.message || "Could not load dashboard", "error");
+    if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not load dashboard", "error"); }
   }
 
   async function load() {

@@ -1,5 +1,5 @@
 (function () {
-  const { apiFetch, escapeHtml, getToken, showStatus } = window.TipPolicyKit || {};
+  const { apiFetch, escapeHtml, getToken, showPaymentRequired, showStatus } = window.TipPolicyKit || {};
   const status = document.getElementById("form-status");
   const meta = document.getElementById("summary-meta");
   const summarySection = document.getElementById("summary-section");
@@ -85,7 +85,7 @@
         }
         return;
       }
-      showStatus(status, error.message || "Could not load the summary", "error");
+      if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not load the summary", "error"); }
     }
   }
 
@@ -98,7 +98,7 @@
       await loadSummary();
     } catch (error) {
       if (handleAuthError(error)) return;
-      showStatus(status, error.message || "Could not generate the summary", "error");
+      if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not generate the summary", "error"); }
     } finally {
       generateButton.disabled = false;
     }
@@ -115,7 +115,7 @@
       await loadSummary();
     } catch (error) {
       if (handleAuthError(error)) return;
-      showStatus(status, error.message || "Could not save changes", "error");
+      if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not save changes", "error"); }
     }
   });
 
@@ -130,7 +130,7 @@
       await loadSummary();
     } catch (error) {
       if (handleAuthError(error)) return;
-      showStatus(status, error.message || "Could not publish the summary", "error");
+      if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not publish the summary", "error"); }
     }
   });
 
@@ -150,7 +150,7 @@
       await loadSummary();
     } catch (error) {
       if (handleAuthError(error)) return;
-      showStatus(status, error.message || "Could not save the outcome", "error");
+      if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not save the outcome", "error"); }
     }
   });
 
