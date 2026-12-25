@@ -467,11 +467,10 @@ async function submitFeedback(request: Request, env: Env, id: string): Promise<R
   }
 
   const ip = clientIp(request);
-  const limited = checkRateLimit(`consult:${ip}`, 3, 60 * 60 * 1000);
-  if (limited) return limited;
 
   let feedbackText: string;
   let turnstileToken: string;
+  let respondentToken: unknown;
   try {
     const body = await parseJsonBody(request);
     if (typeof body.feedback_text !== "string") {
@@ -487,6 +486,7 @@ async function submitFeedback(request: Request, env: Env, id: string): Promise<R
       throw new ValidationError("turnstile_token is required");
     }
     turnstileToken = body.turnstile_token;
+    respondentToken = body.respondent_token;
   } catch (error) {
     if (error instanceof ValidationError) {
       return errorResponse(error.message, "VALIDATION_ERROR", 400);
@@ -504,14 +504,23 @@ async function submitFeedback(request: Request, env: Env, id: string): Promise<R
   if (turnstile === "failed") {
     return errorResponse("Spam protection check failed", "TURNSTILE_FAILED", 400);
   }
+  if (
+    typeof respondentToken !== "string" ||
+    respondentToken.length < 8 ||
+    respondentToken.length > 256
+  ) {
+    return errorResponse("respondent_token is required", "VALIDATION_ERROR", 400);
+  }
+
+  const limited = checkRateLimit(`consult:${consultation.id}:${ip}`, 60, 60 * 60 * 1000);
+  if (limited) return limited;
 
   const now = new Date(nowMs).toISOString();
-  const dayBucket = now.slice(0, 10);
-  const submissionHash = await sha256Hex(`${ip}|${consultation.id}|${dayBucket}`);
+  const submissionHash = await sha256Hex(`${respondentToken}|${consultation.id}`);
   const inserted = await insertSubmissionIfNew(env.DB, consultation.id, submissionHash, feedbackText, now);
   if (!inserted) {
     return errorResponse(
-      "A response from this device was already recorded today",
+      "A response from this browser was already recorded for this consultation",
       "DUPLICATE_SUBMISSION",
       409,
     );

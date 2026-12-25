@@ -18,6 +18,25 @@
       : date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   }
 
+  /**
+   * Per-browser random token (stored locally, per consultation) used only to
+   * stop the same browser submitting twice. Distinct devices on shared
+   * Wi-Fi each get their own token, so co-workers are never blocked by IP.
+   */
+  function respondentToken() {
+    const key = `vailmoot_respondent_${consultationId}`;
+    try {
+      let token = window.localStorage.getItem(key);
+      if (!token) {
+        token = crypto.randomUUID();
+        window.localStorage.setItem(key, token);
+      }
+      return token;
+    } catch {
+      return crypto.randomUUID();
+    }
+  }
+
   function renderInfo(info) {
     document.getElementById("consult-title").textContent = info.title;
     const metaParts = [];
@@ -80,6 +99,7 @@
         body: {
           feedback_text: form.elements.feedback_text.value,
           turnstile_token: turnstileToken,
+          respondent_token: respondentToken(),
         },
       });
       form.hidden = true;

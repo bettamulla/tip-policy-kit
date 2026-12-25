@@ -107,6 +107,7 @@ async function submit(
     body: JSON.stringify({
       feedback_text: "Please share card tips equally among all staff.",
       turnstile_token: "test-token",
+      respondent_token: crypto.randomUUID(),
       ...overrides,
     }),
   });
@@ -280,25 +281,25 @@ describe("public consultation and submissions", () => {
     expect(body).not.toHaveProperty("business_id");
   });
 
-  it("accepts a Turnstile-verified submission and blocks same-day duplicates from the same IP", async () => {
+  it("accepts a Turnstile-verified submission and blocks duplicates from the same browser token", async () => {
     const token = await registerOwner();
     await seedBusiness(token);
     const consultation = await createConsultation(token);
 
     mockTurnstile(true);
-    const first = await submit(consultation.id);
+    const first = await submit(consultation.id, { respondent_token: "worker-browser-token-1" });
     expect(first.status).toBe(201);
     expect(await submissionCount()).toBe(1);
 
-    const duplicate = await submit(consultation.id);
+    const duplicate = await submit(consultation.id, { respondent_token: "worker-browser-token-1" });
     expect(duplicate.status).toBe(409);
     expect((await duplicate.json()) as { code: string }).toMatchObject({
       code: "DUPLICATE_SUBMISSION",
     });
     expect(await submissionCount()).toBe(1);
 
-    mockTurnstile(true);
-    const otherWorker = await submit(consultation.id, {}, "203.0.113.77");
+    // A different worker on the same shared Wi-Fi (same IP, own browser) still counts.
+    const otherWorker = await submit(consultation.id, { respondent_token: "worker-browser-token-2" });
     expect(otherWorker.status).toBe(201);
     expect(await submissionCount()).toBe(2);
   });
@@ -357,18 +358,18 @@ describe("public consultation and submissions", () => {
     expect((await submit(future.id)).status).toBe(409);
   });
 
-  it("rate limits submissions per IP", async () => {
+  it("rate limits submissions per consultation and IP after Turnstile passes", async () => {
     const token = await registerOwner();
     await seedBusiness(token);
     const consultation = await createConsultation(token);
 
     mockTurnstile(true);
-    const statuses: number[] = [];
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      statuses.push((await submit(consultation.id, {}, "192.0.2.44")).status);
+    let lastStatus = 0;
+    for (let attempt = 0; attempt < 61; attempt += 1) {
+      lastStatus = (await submit(consultation.id, {}, "192.0.2.44")).status;
+      if (attempt < 60) expect(lastStatus, `attempt ${attempt}`).toBe(201);
     }
-    expect(statuses.slice(0, 3).every((status) => status === 201 || status === 409)).toBe(true);
-    expect(statuses[3]).toBe(429);
+    expect(lastStatus).toBe(429);
   });
 
   it("returns only aggregate data to the employer", async () => {

@@ -180,7 +180,7 @@ describe("complete customer journey", () => {
       resetRateLimits();
       const response = await post(
         `/api/consultations/${consultationId}/submissions`,
-        { feedback_text: feedback, turnstile_token: "e2e-token" },
+        { feedback_text: feedback, turnstile_token: "e2e-token", respondent_token: crypto.randomUUID() },
         undefined,
         `198.51.100.${10 + index}`,
       );
