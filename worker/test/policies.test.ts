@@ -69,6 +69,7 @@ beforeEach(async () => {
     typedEnv.DB.prepare("DELETE FROM policies"),
     typedEnv.DB.prepare("DELETE FROM consultation_summaries"),
     typedEnv.DB.prepare("DELETE FROM consultation_submissions"),
+    typedEnv.DB.prepare("DELETE FROM consultation_theme_outcomes"),
     typedEnv.DB.prepare("DELETE FROM consultations"),
     typedEnv.DB.prepare("DELETE FROM password_reset_tokens"),
     typedEnv.DB.prepare("DELETE FROM sessions"),
@@ -229,6 +230,16 @@ describe("policy generation", () => {
     );
     expect(generated.status).toBe(201);
 
+    const outcomePut = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/outcomes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({
+        theme: "distribution",
+        response_text: "We will keep the pool but weight shares by hours worked.",
+      }),
+    });
+    expect(outcomePut.status).toBe(200);
+
     const response = await createPolicy(token, {
       policy_type: "revised",
       consultation_id: consultation.id,
@@ -243,12 +254,16 @@ describe("policy generation", () => {
     expect(policy.content).toContain("Sam Lee");
     expect(policy.content).toContain("Staff representative");
     expect(policy.content).toContain("2026-11-20");
+    expect(policy.content).toContain("Owner response and outcome by theme:");
+    expect(policy.content).toContain("We will keep the pool but weight shares by hours worked.");
 
     const md = await SELF.fetch(`${API}/api/policies/${policy.id}/download?format=md`, {
       headers: auth(token),
     });
     expect(md.status).toBe(200);
-    expect(await md.text()).toContain("Sam Lee");
+    const mdText = await md.text();
+    expect(mdText).toContain("Sam Lee");
+    expect(mdText).toContain("weight shares by hours worked");
   });
 
   it("validates policy_type", async () => {

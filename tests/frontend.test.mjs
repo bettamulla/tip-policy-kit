@@ -170,3 +170,10 @@ test("payment-required errors offer a checkout button", () => {
     assert.match(src, /showPaymentRequired/, page);
   }
 });
+
+test("outcome saving preserves other editors and publish warns about unsaved text", () => {
+  const src = read("js/summary.js");
+  assert.match(src, /button\.textContent = "Saved"/);
+  assert.match(src, /unsaved outcome text will be lost/);
+  assert.match(src, /OUTCOME_THEMES/);
+});

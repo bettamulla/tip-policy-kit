@@ -111,6 +111,7 @@ beforeEach(async () => {
     typedEnv.DB.prepare("DELETE FROM policies"),
     typedEnv.DB.prepare("DELETE FROM consultation_summaries"),
     typedEnv.DB.prepare("DELETE FROM consultation_submissions"),
+    typedEnv.DB.prepare("DELETE FROM consultation_theme_outcomes"),
     typedEnv.DB.prepare("DELETE FROM consultations"),
     typedEnv.DB.prepare("DELETE FROM password_reset_tokens"),
     typedEnv.DB.prepare("DELETE FROM sessions"),

@@ -7,6 +7,7 @@
  */
 
 import type { BusinessRecord, ConsultationRecord, ConsultationSummaryRecord } from "./db";
+import type { ThemeResult } from "./summary";
 
 export type PolicyType = "proposed" | "revised" | "final";
 
@@ -51,6 +52,15 @@ function parseArrangements(value: string | null): Record<string, string> {
 
 function businessTypeLabel(value: string): string {
   return value.replace(/_/g, " ");
+}
+
+function parseSummaryThemes(summary: ConsultationSummaryRecord): ThemeResult[] {
+  try {
+    const parsed = JSON.parse(summary.themes_json ?? "[]");
+    return Array.isArray(parsed) ? (parsed as ThemeResult[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -98,6 +108,7 @@ export interface PolicyRenderInput {
   version: number;
   generatedAt: string;
   responseCount?: number | null;
+  themeOutcomes?: Record<string, string>;
 }
 
 export function renderPolicy(input: PolicyRenderInput): string {
@@ -163,6 +174,13 @@ export function renderPolicy(input: PolicyRenderInput): string {
     );
     if (consultation) {
       lines.push(...consultationEvidenceLines(consultation, input.responseCount));
+    }
+    const outcomes = input.themeOutcomes ?? {};
+    const outcomeLines = parseSummaryThemes(summary)
+      .filter((theme) => theme.included && outcomes[theme.theme])
+      .map((theme) => `- ${theme.label}: ${outcomes[theme.theme]}`);
+    if (outcomeLines.length > 0) {
+      lines.push("", "Owner response and outcome by theme:", ...outcomeLines);
     }
     if (summary.agreement_areas) {
       lines.push(`- Agreement was most common on: ${summary.agreement_areas}`);

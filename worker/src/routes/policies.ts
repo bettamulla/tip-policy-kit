@@ -8,6 +8,7 @@ import {
   getPolicyForBusiness,
   getSubmissionAggregate,
   getSummaryByConsultationId,
+  listThemeOutcomes,
   listPoliciesByBusiness,
   updatePolicyContent,
   type PolicyRecord,
@@ -83,6 +84,7 @@ async function createPolicyRoute(request: Request, env: Env): Promise<Response> 
     let consultation = null;
     let summary = null;
     let responseCount: number | null = null;
+    let themeOutcomes: Record<string, string> = {};
     if (body.consultation_id !== undefined && body.consultation_id !== null) {
       if (typeof body.consultation_id !== "string" || !UUID_RE.test(body.consultation_id)) {
         throw new ValidationError("consultation_id must be a consultation UUID");
@@ -92,6 +94,7 @@ async function createPolicyRoute(request: Request, env: Env): Promise<Response> 
       consultationId = consultation.id;
       summary = await getSummaryByConsultationId(env.DB, consultation.id);
       responseCount = (await getSubmissionAggregate(env.DB, consultation.id)).total;
+      themeOutcomes = await listThemeOutcomes(env.DB, consultation.id);
     }
 
     const now = new Date().toISOString();
@@ -104,6 +107,7 @@ async function createPolicyRoute(request: Request, env: Env): Promise<Response> 
       version,
       generatedAt: now,
       responseCount,
+      themeOutcomes,
     });
 
     const policy = await createPolicy(

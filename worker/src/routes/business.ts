@@ -5,6 +5,7 @@ import {
   listPoliciesByBusiness,
   listRemindersByBusiness,
   listSummariesByBusiness,
+  listThemeOutcomesByBusiness,
   upsertBusiness,
 } from "../lib/db";
 import { parseJsonBody, validateBusinessInput, ValidationError } from "../lib/validation";
@@ -69,9 +70,10 @@ async function exportBusinessData(
     return errorResponse("No business profile found", "NOT_FOUND", 404);
   }
 
-  const [consultations, summaries, policies, payments, reminders] = await Promise.all([
+  const [consultations, summaries, themeOutcomes, policies, payments, reminders] = await Promise.all([
     listConsultationsByBusiness(env.DB, business.id),
     listSummariesByBusiness(env.DB, business.id),
+    listThemeOutcomesByBusiness(env.DB, business.id),
     listPoliciesByBusiness(env.DB, business.id),
     listPaymentsByBusiness(env.DB, business.id),
     listRemindersByBusiness(env.DB, business.id),
@@ -84,6 +86,7 @@ async function exportBusinessData(
     business,
     consultations,
     consultation_summaries: summaries,
+    consultation_theme_outcomes: themeOutcomes,
     policies,
     payments,
     review_reminders: reminders,

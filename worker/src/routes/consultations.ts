@@ -312,6 +312,14 @@ async function publicConsultation(env: Env, id: string): Promise<Response> {
   if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
   const business = await getBusinessById(env.DB, consultation.business_id);
 
+  const outcomeMap =
+    consultation.status === "open" ? {} : await listThemeOutcomes(env.DB, id);
+  const themeOutcomes = THEMES.filter((theme) => outcomeMap[theme.id]).map((theme) => ({
+    theme: theme.id,
+    label: theme.label,
+    response_text: outcomeMap[theme.id],
+  }));
+
   return jsonResponse({
     id: consultation.id,
     title: consultation.title,
@@ -320,6 +328,7 @@ async function publicConsultation(env: Env, id: string): Promise<Response> {
     closes_at: consultation.closes_at,
     status: consultation.status,
     business_name: business?.name ?? null,
+    theme_outcomes: themeOutcomes,
   });
 }
 
@@ -529,8 +538,7 @@ async function updateThemeOutcomeRoute(request: Request, env: Env, id: string): 
   if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
 
   const summary = await getSummaryByConsultationId(env.DB, id);
-  if (!summary) return errorResponse("Summary not found", "NOT_FOUND", 404);
-  if (summary.published_at) {
+  if (summary?.published_at) {
     return errorResponse("The published summary cannot be edited", "SUMMARY_PUBLISHED", 409);
   }
 
@@ -551,7 +559,11 @@ async function updateThemeOutcomeRoute(request: Request, env: Env, id: string): 
       await upsertThemeOutcome(env.DB, id, theme, text, now);
     }
     const outcomes = await listThemeOutcomes(env.DB, id);
-    return jsonResponse(ownerSummaryView(summary, outcomes));
+    return jsonResponse(
+      summary
+        ? ownerSummaryView(summary, outcomes)
+        : { consultation_id: id, theme_outcomes: outcomes },
+    );
   } catch (error) {
     if (error instanceof ValidationError) {
       return errorResponse(error.message, "VALIDATION_ERROR", 400);

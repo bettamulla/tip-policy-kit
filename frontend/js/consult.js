@@ -46,6 +46,14 @@
     if (info.description) {
       document.getElementById("consult-description").innerHTML = `<p>${escapeHtml(info.description)}</p>`;
     }
+    const outcomesBlock = document.getElementById("consult-outcomes");
+    const outcomesList = document.getElementById("consult-outcomes-list");
+    if (Array.isArray(info.theme_outcomes) && info.theme_outcomes.length > 0) {
+      outcomesList.innerHTML = info.theme_outcomes
+        .map((o) => `<li><strong>${escapeHtml(o.label)}:</strong> ${escapeHtml(o.response_text)}</li>`)
+        .join("");
+      outcomesBlock.hidden = false;
+    }
     isOpen =
       info.status === "open" &&
       Date.now() >= Date.parse(info.opens_at) &&

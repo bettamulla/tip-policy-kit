@@ -101,6 +101,7 @@ beforeEach(async () => {
   await typedEnv.DB.batch([
     typedEnv.DB.prepare("DELETE FROM consultation_summaries"),
     typedEnv.DB.prepare("DELETE FROM consultation_submissions"),
+    typedEnv.DB.prepare("DELETE FROM consultation_theme_outcomes"),
     typedEnv.DB.prepare("DELETE FROM consultations"),
     typedEnv.DB.prepare("DELETE FROM password_reset_tokens"),
     typedEnv.DB.prepare("DELETE FROM sessions"),
@@ -351,6 +352,59 @@ describe("summary access and publication", () => {
       body: JSON.stringify({ theme: "distribution", response_text: "Too late." }),
     });
     expect(late.status).toBe(409);
+  });
+
+  it("records outcomes without a summary and shows them to staff after close", async () => {
+    const token = await registerOwner();
+    await seedBusiness(token);
+    const consultation = await createConsultation(token);
+    await seedResponses(consultation.id, RESPONSES.slice(0, 3));
+
+    const put = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/outcomes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({
+        theme: "distribution",
+        response_text: "Small team: we will review shares at the next rota meeting.",
+      }),
+    });
+    expect(put.status).toBe(200);
+    expect((await put.json()) as { theme_outcomes: Record<string, string> }).toMatchObject({
+      theme_outcomes: { distribution: "Small team: we will review shares at the next rota meeting." },
+    });
+
+    const exported = await SELF.fetch(`${API}/api/business/export`, { headers: auth(token) });
+    expect(exported.status).toBe(200);
+    expect(
+      (await exported.json()) as { consultation_theme_outcomes: Array<Record<string, string>> },
+    ).toMatchObject({
+      consultation_theme_outcomes: [
+        {
+          consultation_id: consultation.id,
+          theme: "distribution",
+          response_text: "Small team: we will review shares at the next rota meeting.",
+        },
+      ],
+    });
+
+    const openPublic = (await (
+      await SELF.fetch(`${API}/api/consultations/${consultation.id}/public`)
+    ).json()) as { theme_outcomes: unknown[] };
+    expect(openPublic.theme_outcomes).toEqual([]);
+
+    await closeConsultation(token, consultation.id);
+    const closedPublic = (await (
+      await SELF.fetch(`${API}/api/consultations/${consultation.id}/public`)
+    ).json()) as {
+      theme_outcomes: Array<{ theme: string; label: string; response_text: string }>;
+    };
+    expect(closedPublic.theme_outcomes).toMatchObject([
+      {
+        theme: "distribution",
+        label: "How tips are shared",
+        response_text: "Small team: we will review shares at the next rota meeting.",
+      },
+    ]);
   });
 
 });

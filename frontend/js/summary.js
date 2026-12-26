@@ -18,6 +18,19 @@
   const token = getToken();
   let current = null;
 
+  // Fixed theme points (mirrors the summary engine) so outcomes can be
+  // recorded before any summary exists, e.g. small teams under the
+  // generation threshold.
+  const OUTCOME_THEMES = [
+    ["distribution", "How tips are shared"],
+    ["timing", "When tips are paid"],
+    ["transparency", "Clarity and communication"],
+    ["service_charge", "Service charge"],
+    ["card_vs_cash", "Card, cash and fees"],
+    ["roles", "Roles and eligibility"],
+    ["consultation_process", "The consultation itself"],
+  ];
+
   document.querySelectorAll("[data-auth-only]").forEach((element) => {
     element.hidden = !token;
   });
@@ -78,8 +91,17 @@
         if (token) {
           employerSection.hidden = false;
           employerState.textContent =
-            "No summary yet. It can be generated once at least 5 responses are recorded.";
+            "No summary yet. It can be generated once at least 5 responses are recorded. You can still record a response and outcome below; staff will see it once this consultation is closed.";
           meta.textContent = "No summary yet";
+          themesBlock.hidden = false;
+          themeList.innerHTML = OUTCOME_THEMES.map(
+            ([theme, label]) => `<li>${escapeHtml(label)}
+              <div class="field mt-1">
+                <label for="outcome-${escapeHtml(theme)}">Your response and outcome — shown to staff once the consultation is closed</label>
+                <textarea id="outcome-${escapeHtml(theme)}" data-outcome-theme="${escapeHtml(theme)}" rows="3" maxlength="2000"></textarea>
+                <button type="button" class="btn btn-secondary btn-compact" data-outcome-save="${escapeHtml(theme)}">Save outcome</button>
+              </div></li>`,
+          ).join("");
         } else {
           meta.textContent = "This summary is not available.";
         }
@@ -120,7 +142,7 @@
   });
 
   publishButton.addEventListener("click", async () => {
-    if (!window.confirm("Publish this summary? Affected workers will be able to read it and it cannot be edited afterwards.")) {
+    if (!window.confirm("Publish this summary? Affected workers will be able to read it. Responses and outcomes cannot be edited afterwards, and any unsaved outcome text will be lost — save each outcome first.")) {
       return;
     }
     showStatus(status, "", "");
@@ -146,8 +168,9 @@
         method: "PUT",
         body: { theme, response_text: field.value },
       });
-      showStatus(status, "Outcome saved.", "success");
-      await loadSummary();
+      button.disabled = true;
+      button.textContent = "Saved";
+      showStatus(status, "Outcome saved. Other unsaved outcomes are untouched.", "success");
     } catch (error) {
       if (handleAuthError(error)) return;
       if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not save the outcome", "error"); }

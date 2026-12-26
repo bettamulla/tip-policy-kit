@@ -908,6 +908,20 @@ export async function listThemeOutcomes(
   return outcomes;
 }
 
+/** All owner theme outcomes for a business's consultations (data export). */
+export async function listThemeOutcomesByBusiness(
+  db: D1Database,
+  businessId: string,
+): Promise<ThemeOutcomeRecord[]> {
+  const { results } = await db
+    .prepare(
+      "SELECT o.consultation_id, o.theme, o.response_text, o.updated_at FROM consultation_theme_outcomes o JOIN consultations c ON c.id = o.consultation_id WHERE c.business_id = ? ORDER BY o.consultation_id, o.theme",
+    )
+    .bind(businessId)
+    .all<ThemeOutcomeRecord>();
+  return results;
+}
+
 /**
  * Creates a placeholder business for a paying customer unless one already
  * exists for the user. NOT NULL profile fields are filled with explicit
