@@ -34,3 +34,8 @@
 - Changed: DECISIONS.md documents repeat-submission paths under the current per-browser token and compares status quo vs invite codes vs verified sign-in with anonymity costs. Nothing built.
 - Tested: typecheck clean; npm test 116 worker + 9 frontend pass (docs only).
 - Unsure: option choice and trigger threshold are product-owner decisions.
+
+## T8
+- Changed: LAUNCH.md inventories every unset key/ID/link/email setting/legal detail from wrangler.toml, Env, config.js, .env.example and the legal pages, with where each goes and how to set it; no values invented; unused STRIPE_SECRET_KEY/SESSION_SECRET flagged.
+- Tested: typecheck clean; npm test 116 worker + 9 frontend pass (docs only).
+- Unsure: Pages-vs-Vercel choice and staging D1 separation are operator decisions flagged in the doc.
