@@ -101,6 +101,14 @@
     element.appendChild(link);
   }
 
+  // TEMPORARY local testing only: with devNoAuth in the local config.js,
+  // seed a dummy token so pages treat the visitor as signed in. The Worker
+  // accepts it only when DEV_NO_AUTH=true in worker/.dev.vars. Remove both
+  // before launch.
+  if (config.devNoAuth && !getToken()) {
+    setToken("dev-no-auth-token");
+  }
+
   window.TipPolicyKit = {
     config,
     getToken,

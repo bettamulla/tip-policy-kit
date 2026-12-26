@@ -1,4 +1,4 @@
-import { getBusinessByUserId, hasConfirmedPayment, type BusinessRecord } from "../lib/db";
+import { createPlaceholderBusiness, getBusinessByUserId, hasConfirmedPayment, type BusinessRecord } from "../lib/db";
 import { errorResponse } from "./errors";
 import { isResponse, requireAuth } from "./auth";
 import type { Env } from "../index";
@@ -15,7 +15,15 @@ export async function requireBusinessOwner(
 ): Promise<BusinessContext> {
   const auth = await requireAuth(request, env);
   if (isResponse(auth)) return auth;
-  const business = await getBusinessByUserId(env.DB, auth.user.id);
+  let business = await getBusinessByUserId(env.DB, auth.user.id);
+  if (!business && env.DEV_NO_AUTH === "true") {
+    business = await createPlaceholderBusiness(
+      env.DB,
+      auth.user.id,
+      "Local Test Business",
+      new Date().toISOString(),
+    );
+  }
   if (!business) {
     return errorResponse(
       "Complete your business profile before continuing",

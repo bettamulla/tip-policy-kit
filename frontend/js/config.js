@@ -7,6 +7,7 @@
  */
 window.TIP_POLICY_KIT_CONFIG = Object.freeze({
   apiBaseUrl: "",
+  devNoAuth: true,
   paymentLinkUrl: "",
   // Public Turnstile site key (never the secret). For local dev, Cloudflare's
   // always-pass test key is "1x00000000000000000000AA"; the server must then
