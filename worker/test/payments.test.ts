@@ -346,4 +346,21 @@ describe("paid-access gate", () => {
       typedEnv.DEV_BYPASS_PAYMENT = undefined;
     }
   });
+
+  it("treats requests as the local owner when DEV_NO_AUTH=true (temporary testing bypass)", async () => {
+    typedEnv.DEV_NO_AUTH = "true";
+    typedEnv.DEV_BYPASS_PAYMENT = "true";
+    try {
+      const list = await SELF.fetch(`${API}/api/consultations`);
+      expect(list.status).toBe(200);
+      expect(await list.json()).toMatchObject({ consultations: [] });
+
+      const business = await SELF.fetch(`${API}/api/business`);
+      expect(business.status).toBe(200);
+      expect(await business.json()).toMatchObject({ name: "Local Test Business" });
+    } finally {
+      typedEnv.DEV_NO_AUTH = undefined;
+      typedEnv.DEV_BYPASS_PAYMENT = undefined;
+    }
+  });
 });

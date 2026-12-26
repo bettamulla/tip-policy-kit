@@ -5,6 +5,7 @@ import type { Env } from "../index";
 
 const SESSION_IDLE_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 const SESSION_ABSOLUTE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
+const DEV_NO_AUTH_USER_ID = "00000000-0000-4000-8000-000000000001";
 
 export interface AuthContext {
   user: PublicUser;
@@ -35,6 +36,31 @@ export function isSessionValid(session: SessionRecord, nowMs: number): boolean {
  * a sliding 7-day idle window; the 30-day absolute cap is enforced via created_at.
  */
 export async function requireAuth(request: Request, env: Env): Promise<AuthResult> {
+  // TEMPORARY local testing only: DEV_NO_AUTH=true in worker/.dev.vars
+  // (never production) treats every request as a seeded local owner with
+  // no login. Remove this branch and the flag before launch.
+  if (env.DEV_NO_AUTH === "true") {
+    const now = new Date().toISOString();
+    await env.DB.prepare(
+      "INSERT INTO users (id, email, password_hash, role, created_at, updated_at) VALUES (?, ?, ?, 'business_owner', ?, ?) ON CONFLICT(id) DO NOTHING",
+    )
+      .bind(DEV_NO_AUTH_USER_ID, "local@test.dev", "dev-no-auth", now, now)
+      .run();
+    const user = await getUserById(env.DB, DEV_NO_AUTH_USER_ID);
+    if (user) {
+      return {
+        user: toPublicUser(user),
+        session: {
+          id: "dev-no-auth-session",
+          user_id: DEV_NO_AUTH_USER_ID,
+          token_hash: "",
+          expires_at: new Date(Date.now() + SESSION_IDLE_MS).toISOString(),
+          created_at: now,
+        },
+      };
+    }
+  }
+
   const token = extractBearerToken(request);
   if (!token) {
     return errorResponse("Authentication required", "UNAUTHORIZED", 401);
