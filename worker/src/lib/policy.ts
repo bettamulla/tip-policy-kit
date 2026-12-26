@@ -7,7 +7,7 @@
  */
 
 import type { BusinessRecord, ConsultationRecord, ConsultationSummaryRecord } from "./db";
-import type { ThemeResult } from "./summary";
+import { THEMES } from "./summary";
 
 export type PolicyType = "proposed" | "revised" | "final";
 
@@ -54,13 +54,18 @@ function businessTypeLabel(value: string): string {
   return value.replace(/_/g, " ");
 }
 
-function parseSummaryThemes(summary: ConsultationSummaryRecord): ThemeResult[] {
-  try {
-    const parsed = JSON.parse(summary.themes_json ?? "[]");
-    return Array.isArray(parsed) ? (parsed as ThemeResult[]) : [];
-  } catch {
-    return [];
-  }
+/**
+ * Owner-written response/outcome lines for every saved theme response,
+ * whether or not a summary exists and whether or not the theme reached the
+ * disclosure threshold. No response counts are shown for suppressed themes.
+ * Whitespace (including line breaks) is collapsed so saved text cannot
+ * forge markdown headings in the generated document.
+ */
+function themeOutcomeLines(outcomes: Record<string, string> | undefined): string[] {
+  if (!outcomes) return [];
+  return THEMES.filter((theme) => outcomes[theme.id]?.trim()).map(
+    (theme) => `- ${theme.label}: ${outcomes[theme.id]!.replace(/\s+/g, " ").trim()}`,
+  );
 }
 
 /**
@@ -175,10 +180,7 @@ export function renderPolicy(input: PolicyRenderInput): string {
     if (consultation) {
       lines.push(...consultationEvidenceLines(consultation, input.responseCount));
     }
-    const outcomes = input.themeOutcomes ?? {};
-    const outcomeLines = parseSummaryThemes(summary)
-      .filter((theme) => theme.included && outcomes[theme.theme])
-      .map((theme) => `- ${theme.label}: ${outcomes[theme.theme]}`);
+    const outcomeLines = themeOutcomeLines(input.themeOutcomes);
     if (outcomeLines.length > 0) {
       lines.push("", "Owner response and outcome by theme:", ...outcomeLines);
     }
@@ -205,6 +207,10 @@ export function renderPolicy(input: PolicyRenderInput): string {
     );
     if (consultation) {
       lines.push(...consultationEvidenceLines(consultation, input.responseCount));
+      const outcomeLines = themeOutcomeLines(input.themeOutcomes);
+      if (outcomeLines.length > 0) {
+        lines.push("", "Owner response and outcome by theme:", ...outcomeLines);
+      }
     }
   }
 

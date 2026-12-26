@@ -240,6 +240,16 @@ describe("policy generation", () => {
     });
     expect(outcomePut.status).toBe(200);
 
+    const timingPut = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/outcomes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({
+        theme: "timing",
+        response_text: "Tips will continue to be paid with monthly wages.",
+      }),
+    });
+    expect(timingPut.status).toBe(200);
+
     const response = await createPolicy(token, {
       policy_type: "revised",
       consultation_id: consultation.id,
@@ -256,6 +266,7 @@ describe("policy generation", () => {
     expect(policy.content).toContain("2026-11-20");
     expect(policy.content).toContain("Owner response and outcome by theme:");
     expect(policy.content).toContain("We will keep the pool but weight shares by hours worked.");
+    expect(policy.content).toContain("Tips will continue to be paid with monthly wages.");
 
     const md = await SELF.fetch(`${API}/api/policies/${policy.id}/download?format=md`, {
       headers: auth(token),
@@ -264,6 +275,46 @@ describe("policy generation", () => {
     const mdText = await md.text();
     expect(mdText).toContain("Sam Lee");
     expect(mdText).toContain("weight shares by hours worked");
+  });
+
+  it("includes saved theme responses without a summary and collapses line breaks", async () => {
+    const token = await registerOwner();
+    await seedBusiness(token);
+
+    const consultationResponse = await SELF.fetch(`${API}/api/consultations`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({
+        consultation_type: "proposed_policy",
+        title: "No-summary consultation",
+        opens_at: new Date(Date.now() - 60_000).toISOString(),
+        closes_at: new Date(Date.now() + 86_400_000).toISOString(),
+      }),
+    });
+    expect(consultationResponse.status).toBe(201);
+    const consultation = (await consultationResponse.json()) as { id: string };
+
+    const put = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/outcomes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({
+        theme: "timing",
+        response_text: "Paid monthly from January.\n## Forged heading\nSecond line  with   spaces.",
+      }),
+    });
+    expect(put.status).toBe(200);
+
+    const response = await createPolicy(token, {
+      policy_type: "revised",
+      consultation_id: consultation.id,
+    });
+    expect(response.status).toBe(201);
+    const policy = (await response.json()) as Policy;
+    expect(policy.content).toContain(
+      "When tips are paid: Paid monthly from January. ## Forged heading Second line with spaces.",
+    );
+    expect(policy.content).not.toContain("\n## Forged");
+    expect(policy.content).not.toContain("0 responses");
   });
 
   it("validates policy_type", async () => {
