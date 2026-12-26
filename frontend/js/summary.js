@@ -12,6 +12,7 @@
   const editor = document.getElementById("summary-edit");
   const saveButton = document.getElementById("save-button");
   const publishButton = document.getElementById("publish-button");
+  const publishOutcomesButton = document.getElementById("publish-outcomes-button");
   const generateButton = document.getElementById("generate-button");
 
   const consultationId = new URLSearchParams(window.location.search).get("id") || "";
@@ -55,6 +56,8 @@
     editBlock.hidden = !isEmployer || Boolean(data.published_at);
     saveButton.hidden = !isEmployer || Boolean(data.published_at);
     publishButton.hidden = !isEmployer || Boolean(data.published_at);
+    publishOutcomesButton.hidden =
+      !isEmployer || Boolean(data.published_at) || Boolean(data.outcomes_published_at);
     editor.value = data.summary_text;
 
     const outcomes = data.theme_outcomes || {};
@@ -67,7 +70,7 @@
           if (isEmployer && !data.published_at) {
             return `<li>${escapeHtml(theme.label)} (${escapeHtml(counts)})
               <div class="field mt-1">
-                <label for="outcome-${escapeHtml(theme.theme)}">Your response and outcome — shown to staff once published</label>
+                <label for="outcome-${escapeHtml(theme.theme)}">Your response and outcome — shown to staff once you publish responses</label>
                 <textarea id="outcome-${escapeHtml(theme.theme)}" data-outcome-theme="${escapeHtml(theme.theme)}" rows="3" maxlength="2000">${escapeHtml(outcome)}</textarea>
                 <button type="button" class="btn btn-secondary btn-compact" data-outcome-save="${escapeHtml(theme.theme)}">Save outcome</button>
               </div></li>`;
@@ -84,27 +87,38 @@
       renderSummary(data, Boolean(token));
       employerState.textContent = data.published_at
         ? "This summary is published and can no longer be edited."
-        : "Generate or regenerate from the responses, then edit and publish.";
+        : data.outcomes_published_at
+          ? "Responses are published to staff and can no longer be edited. You can still generate and publish the summary."
+          : "Generate or regenerate from the responses, then edit and publish.";
     } catch (error) {
       if (handleAuthError(error)) return;
       if (error.status === 404) {
         if (token) {
           employerSection.hidden = false;
           employerState.textContent =
-            "No summary yet. It can be generated once at least 5 responses are recorded. You can still record a response and outcome below; staff will see it once this consultation is closed.";
+            "No summary yet. It can be generated once at least 5 responses are recorded. You can still record a response and outcome below; staff will see it once you publish responses.";
           meta.textContent = "No summary yet";
           themesBlock.hidden = false;
           let saved = {};
+          let outcomesPublishedAt = null;
           try {
             const data = await apiFetch(`/api/consultations/${consultationId}/summary/outcomes`);
             saved = data.theme_outcomes || {};
+            outcomesPublishedAt = data.outcomes_published_at || null;
           } catch {
             // Editors still render empty if the read fails.
           }
-          themeList.innerHTML = OUTCOME_THEMES.map(
-            ([theme, label]) => `<li>${escapeHtml(label)}
+          publishOutcomesButton.hidden = Boolean(outcomesPublishedAt);
+          if (outcomesPublishedAt) {
+            employerState.textContent =
+              "Responses are published to staff and can no longer be edited.";
+          }
+          themeList.innerHTML = OUTCOME_THEMES.map(([theme, label]) =>
+            outcomesPublishedAt
+              ? `<li><strong>${escapeHtml(label)}:</strong> ${escapeHtml(saved[theme] || "")}</li>`
+              : `<li>${escapeHtml(label)}
               <div class="field mt-1">
-                <label for="outcome-${escapeHtml(theme)}">Your response and outcome — shown to staff once the consultation is closed</label>
+                <label for="outcome-${escapeHtml(theme)}">Your response and outcome — shown to staff once you publish responses</label>
                 <textarea id="outcome-${escapeHtml(theme)}" data-outcome-theme="${escapeHtml(theme)}" rows="3" maxlength="2000">${escapeHtml(saved[theme] || "")}</textarea>
                 <button type="button" class="btn btn-secondary btn-compact" data-outcome-save="${escapeHtml(theme)}">Save outcome</button>
               </div></li>`,
@@ -160,6 +174,27 @@
     } catch (error) {
       if (handleAuthError(error)) return;
       if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not publish the summary", "error"); }
+    }
+  });
+
+  publishOutcomesButton.addEventListener("click", async () => {
+    if (
+      !window.confirm(
+        "Publish responses to staff? Staff will see your responses and outcomes, and they cannot be edited afterwards.",
+      )
+    ) {
+      return;
+    }
+    showStatus(status, "", "");
+    try {
+      await apiFetch(`/api/consultations/${consultationId}/summary/outcomes/publish`, {
+        method: "POST",
+      });
+      showStatus(status, "Responses published to staff.", "success");
+      await loadSummary();
+    } catch (error) {
+      if (handleAuthError(error)) return;
+      if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not publish responses", "error"); }
     }
   });
 

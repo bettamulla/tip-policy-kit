@@ -15,6 +15,7 @@ import {
   listThemeOutcomes,
   markConsultationPublished,
   publishSummary,
+  publishThemeOutcomes,
   updateConsultation,
   updateSummaryText,
   upsertSummary,
@@ -80,6 +81,15 @@ export async function handleConsultationsRequest(request: Request, env: Env): Pr
     if (rest[2] === "download" && request.method === "GET") return downloadSummaryRoute(request, env, id);
     if (rest[2] === "outcomes" && request.method === "GET") return getThemeOutcomesRoute(request, env, id);
     if (rest[2] === "outcomes" && request.method === "PUT") return updateThemeOutcomeRoute(request, env, id);
+  }
+  if (
+    rest.length === 4 &&
+    rest[1] === "summary" &&
+    rest[2] === "outcomes" &&
+    rest[3] === "publish" &&
+    request.method === "POST"
+  ) {
+    return publishThemeOutcomesRoute(request, env, id);
   }
 
   return errorResponse("Not found", "NOT_FOUND", 404);
@@ -313,8 +323,9 @@ async function publicConsultation(env: Env, id: string): Promise<Response> {
   if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
   const business = await getBusinessById(env.DB, consultation.business_id);
 
-  const outcomeMap =
-    consultation.status === "open" ? {} : await listThemeOutcomes(env.DB, id);
+  const summary = await getSummaryByConsultationId(env.DB, id);
+  const outcomesVisible = Boolean(consultation.outcomes_published_at || summary?.published_at);
+  const outcomeMap = outcomesVisible ? await listThemeOutcomes(env.DB, id) : {};
   const themeOutcomes = THEMES.filter((theme) => outcomeMap[theme.id]).map((theme) => ({
     theme: theme.id,
     label: theme.label,
@@ -374,6 +385,7 @@ function publicSummaryView(
 function ownerSummaryView(
   record: ConsultationSummaryRecord,
   outcomes: Record<string, string> = {},
+  outcomesPublishedAt: string | null = null,
 ): Record<string, unknown> {
   const allThemes = parseThemes(record);
   return {
@@ -382,6 +394,7 @@ function ownerSummaryView(
     summary_text: record.summary_text,
     themes: allThemes.filter((theme) => theme.included),
     theme_outcomes: outcomes,
+    outcomes_published_at: outcomesPublishedAt,
     suppressed_themes: allThemes.filter((theme) => !theme.included).length,
     agreement_areas: record.agreement_areas,
     disagreement_areas: record.disagreement_areas,
@@ -429,10 +442,12 @@ async function getSummaryRoute(request: Request, env: Env, id: string): Promise<
   const access = await resolveSummaryAccess(request, env, id);
   if (isResponse(access)) return access;
   const outcomes = await listThemeOutcomes(env.DB, id);
+  if (!access.isOwner) {
+    return jsonResponse(publicSummaryView(access.summary, outcomes));
+  }
+  const consultation = await getConsultationById(env.DB, id);
   return jsonResponse(
-    access.isOwner
-      ? ownerSummaryView(access.summary, outcomes)
-      : publicSummaryView(access.summary, outcomes),
+    ownerSummaryView(access.summary, outcomes, consultation?.outcomes_published_at ?? null),
   );
 }
 
@@ -491,7 +506,10 @@ async function generateSummaryRoute(request: Request, env: Env, id: string): Pro
 
   const saved = await getSummaryByConsultationId(env.DB, id);
   const outcomes = await listThemeOutcomes(env.DB, id);
-  return jsonResponse(ownerSummaryView(saved!, outcomes), existing ? 200 : 201);
+  return jsonResponse(
+    ownerSummaryView(saved!, outcomes, consultation.outcomes_published_at),
+    existing ? 200 : 201,
+  );
 }
 
 async function updateSummaryRoute(request: Request, env: Env, id: string): Promise<Response> {
@@ -518,7 +536,7 @@ async function updateSummaryRoute(request: Request, env: Env, id: string): Promi
     await updateSummaryText(env.DB, id, text);
     const saved = await getSummaryByConsultationId(env.DB, id);
     const outcomes = await listThemeOutcomes(env.DB, id);
-    return jsonResponse(ownerSummaryView(saved!, outcomes));
+    return jsonResponse(ownerSummaryView(saved!, outcomes, consultation.outcomes_published_at));
   } catch (error) {
     if (error instanceof ValidationError) {
       return errorResponse(error.message, "VALIDATION_ERROR", 400);
@@ -534,7 +552,25 @@ async function getThemeOutcomesRoute(request: Request, env: Env, id: string): Pr
   const consultation = await getConsultationForBusiness(env.DB, id, owner.business.id);
   if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
   const outcomes = await listThemeOutcomes(env.DB, id);
-  return jsonResponse({ consultation_id: id, theme_outcomes: outcomes });
+  return jsonResponse({
+    consultation_id: id,
+    theme_outcomes: outcomes,
+    outcomes_published_at: consultation.outcomes_published_at,
+  });
+}
+
+/** Publishes owner responses to staff (works with or without a summary). Once only. */
+async function publishThemeOutcomesRoute(request: Request, env: Env, id: string): Promise<Response> {
+  const owner = await requireBusinessOwner(request, env);
+  if (isResponse(owner)) return owner;
+  const consultation = await getConsultationForBusiness(env.DB, id, owner.business.id);
+  if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
+  const now = new Date().toISOString();
+  const published = await publishThemeOutcomes(env.DB, id, now);
+  if (!published) {
+    return errorResponse("Responses have already been published to staff", "OUTCOMES_PUBLISHED", 409);
+  }
+  return jsonResponse({ published: true, outcomes_published_at: now });
 }
 
 /**
@@ -547,6 +583,13 @@ async function updateThemeOutcomeRoute(request: Request, env: Env, id: string): 
   if (isResponse(owner)) return owner;
   const consultation = await getConsultationForBusiness(env.DB, id, owner.business.id);
   if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
+  if (consultation.outcomes_published_at) {
+    return errorResponse(
+      "Responses have been published to staff and cannot be changed",
+      "OUTCOMES_PUBLISHED",
+      409,
+    );
+  }
 
   const summary = await getSummaryByConsultationId(env.DB, id);
   if (summary?.published_at) {
@@ -572,8 +615,12 @@ async function updateThemeOutcomeRoute(request: Request, env: Env, id: string): 
     const outcomes = await listThemeOutcomes(env.DB, id);
     return jsonResponse(
       summary
-        ? ownerSummaryView(summary, outcomes)
-        : { consultation_id: id, theme_outcomes: outcomes },
+        ? ownerSummaryView(summary, outcomes, consultation.outcomes_published_at)
+        : {
+            consultation_id: id,
+            theme_outcomes: outcomes,
+            outcomes_published_at: consultation.outcomes_published_at,
+          },
     );
   } catch (error) {
     if (error instanceof ValidationError) {
@@ -603,6 +650,7 @@ async function publishSummaryRoute(request: Request, env: Env, id: string): Prom
     return errorResponse("Summary not found or already published", "SUMMARY_NOT_PUBLISHABLE", 409);
   }
   await markConsultationPublished(env.DB, id, owner.business.id, now);
+  await publishThemeOutcomes(env.DB, id, now);
   return jsonResponse({ published: true, published_at: now });
 }
 

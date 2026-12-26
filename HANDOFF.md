@@ -9,3 +9,8 @@
 - Changed: owner-only GET summary/outcomes endpoint; summary page with no summary now prefills saved responses into the outcome boxes on reload.
 - Tested: typecheck clean; npm test 113 worker + 9 frontend pass (owner reload 200, anonymous 401, foreign business 404).
 - Unsure: browser prefill verified by API test plus static assertion, not a live browser run.
+
+## T3
+- Changed: outcomes_published_at gate (migration 0007); "Publish responses to staff" works without a summary, confirms, then freezes; publishing a summary publishes responses too; staff visibility and all on-screen wording aligned to the publish action.
+- Tested: typecheck clean; npm test 113 worker + 9 frontend pass (hidden until publish, freeze 409, republish 409, summary-publish sets outcomes_published_at).
+- Unsure: JS publish flow verified by API tests plus static assertions, not a live browser run.

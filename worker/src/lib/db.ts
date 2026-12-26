@@ -229,6 +229,7 @@ export interface ConsultationRecord {
   representative_role: string | null;
   representative_involved_at: string | null;
   eligible_worker_count: number | null;
+  outcomes_published_at: string | null;
   invite_method: string | null;
   notified_at: string | null;
   closed_at: string | null;
@@ -262,6 +263,7 @@ export async function createConsultation(
     business_id: businessId,
     ...input,
     eligible_worker_count: eligibleWorkerCount,
+    outcomes_published_at: null,
     closed_at: null,
     status: "open",
     created_at: now,
@@ -269,7 +271,7 @@ export async function createConsultation(
   };
   await db
     .prepare(
-      "INSERT INTO consultations (id, business_id, consultation_type, title, description, opens_at, closes_at, status, representative_involved, representative_name, representative_role, representative_involved_at, eligible_worker_count, invite_method, notified_at, closed_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO consultations (id, business_id, consultation_type, title, description, opens_at, closes_at, status, representative_involved, representative_name, representative_role, representative_involved_at, eligible_worker_count, outcomes_published_at, invite_method, notified_at, closed_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(
       consultation.id,
@@ -285,6 +287,7 @@ export async function createConsultation(
       consultation.representative_role,
       consultation.representative_involved_at,
       consultation.eligible_worker_count,
+      consultation.outcomes_published_at,
       consultation.invite_method,
       consultation.notified_at,
       consultation.closed_at,
@@ -920,6 +923,21 @@ export async function listThemeOutcomesByBusiness(
     .bind(businessId)
     .all<ThemeOutcomeRecord>();
   return results;
+}
+
+/** Publishes owner responses to staff (once only). Returns false if already published. */
+export async function publishThemeOutcomes(
+  db: D1Database,
+  consultationId: string,
+  now: string,
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      "UPDATE consultations SET outcomes_published_at = ? WHERE id = ? AND outcomes_published_at IS NULL",
+    )
+    .bind(now, consultationId)
+    .run();
+  return (result.meta.changes ?? 0) === 1;
 }
 
 /**

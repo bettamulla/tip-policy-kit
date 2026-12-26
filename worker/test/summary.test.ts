@@ -346,6 +346,11 @@ describe("summary access and publication", () => {
       theme_outcomes: { distribution: "We will keep the pool but weight shares by hours worked." },
     });
 
+    const ownerView = (await (
+      await SELF.fetch(`${API}/api/consultations/${id}/summary`, { headers: auth(token) })
+    ).json()) as { outcomes_published_at: string | null };
+    expect(ownerView.outcomes_published_at).toBeTruthy();
+
     const late = await SELF.fetch(`${API}/api/consultations/${id}/summary/outcomes`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", ...auth(token) },
@@ -393,6 +398,20 @@ describe("summary access and publication", () => {
     expect(openPublic.theme_outcomes).toEqual([]);
 
     await closeConsultation(token, consultation.id);
+    const stillHidden = (await (
+      await SELF.fetch(`${API}/api/consultations/${consultation.id}/public`)
+    ).json()) as { theme_outcomes: unknown[] };
+    expect(stillHidden.theme_outcomes).toEqual([]);
+
+    const publishOutcomes = await SELF.fetch(
+      `${API}/api/consultations/${consultation.id}/summary/outcomes/publish`,
+      { method: "POST", headers: auth(token) },
+    );
+    expect(publishOutcomes.status).toBe(200);
+    expect((await publishOutcomes.json()) as { outcomes_published_at: string | null }).toMatchObject({
+      outcomes_published_at: expect.any(String),
+    });
+
     const closedPublic = (await (
       await SELF.fetch(`${API}/api/consultations/${consultation.id}/public`)
     ).json()) as {
@@ -405,6 +424,19 @@ describe("summary access and publication", () => {
         response_text: "Small team: we will review shares at the next rota meeting.",
       },
     ]);
+
+    const latePut = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/outcomes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({ theme: "distribution", response_text: "Too late." }),
+    });
+    expect(latePut.status).toBe(409);
+
+    const republish = await SELF.fetch(
+      `${API}/api/consultations/${consultation.id}/summary/outcomes/publish`,
+      { method: "POST", headers: auth(token) },
+    );
+    expect(republish.status).toBe(409);
   });
 
   it("reloads saved outcomes for the owner when no summary exists", async () => {
