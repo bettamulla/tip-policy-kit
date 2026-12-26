@@ -62,6 +62,10 @@ async function counts(): Promise<{ users: number; businesses: number; payments: 
 
 beforeEach(async () => {
   await typedEnv.DB.batch([
+    typedEnv.DB.prepare("DELETE FROM consultation_theme_outcomes"),
+    typedEnv.DB.prepare("DELETE FROM consultation_summaries"),
+    typedEnv.DB.prepare("DELETE FROM consultation_submissions"),
+    typedEnv.DB.prepare("DELETE FROM consultations"),
     typedEnv.DB.prepare("DELETE FROM password_reset_tokens"),
     typedEnv.DB.prepare("DELETE FROM sessions"),
     typedEnv.DB.prepare("DELETE FROM payments"),
@@ -303,5 +307,43 @@ describe("paid-access gate", () => {
       body: consultationBody,
     });
     expect(allowed.status).toBe(201);
+  });
+
+  it("allows access when DEV_BYPASS_PAYMENT=true (temporary local testing bypass)", async () => {
+    const register = await SELF.fetch(`${API}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "bypass@example.co.uk", password: "bypass-password-123" }),
+    });
+    const { token } = (await register.json()) as { token: string };
+    await SELF.fetch(`${API}/api/business`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        name: "Bypass Café",
+        business_type: "cafe",
+        workplace_location: "Leeds, England",
+        jurisdiction: "England",
+        worker_count: 4,
+      }),
+    });
+
+    typedEnv.DEV_BYPASS_PAYMENT = "true";
+    try {
+      const now = Date.now();
+      const response = await SELF.fetch(`${API}/api/consultations`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          consultation_type: "proposed_policy",
+          title: "Bypass consultation",
+          opens_at: new Date(now - 60_000).toISOString(),
+          closes_at: new Date(now + 86_400_000).toISOString(),
+        }),
+      });
+      expect(response.status).toBe(201);
+    } finally {
+      typedEnv.DEV_BYPASS_PAYMENT = undefined;
+    }
   });
 });
