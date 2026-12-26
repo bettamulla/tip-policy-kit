@@ -407,4 +407,37 @@ describe("summary access and publication", () => {
     ]);
   });
 
+  it("reloads saved outcomes for the owner when no summary exists", async () => {
+    const token = await registerOwner();
+    await seedBusiness(token);
+    const consultation = await createConsultation(token);
+    await seedResponses(consultation.id, RESPONSES.slice(0, 2));
+
+    const put = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/outcomes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({ theme: "distribution", response_text: "Reloadable outcome text." }),
+    });
+    expect(put.status).toBe(200);
+
+    const get = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/outcomes`, {
+      headers: auth(token),
+    });
+    expect(get.status).toBe(200);
+    expect((await get.json()) as { theme_outcomes: Record<string, string> }).toMatchObject({
+      consultation_id: consultation.id,
+      theme_outcomes: { distribution: "Reloadable outcome text." },
+    });
+
+    const anon = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/outcomes`);
+    expect(anon.status).toBe(401);
+
+    const otherToken = await registerOwner("outcomes-other@example.co.uk");
+    await seedBusiness(otherToken);
+    const foreign = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/outcomes`, {
+      headers: auth(otherToken),
+    });
+    expect(foreign.status).toBe(404);
+  });
+
 });

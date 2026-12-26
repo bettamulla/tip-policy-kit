@@ -176,4 +176,5 @@ test("outcome saving preserves other editors and publish warns about unsaved tex
   assert.match(src, /button\.textContent = "Saved"/);
   assert.match(src, /unsaved outcome text will be lost/);
   assert.match(src, /OUTCOME_THEMES/);
+  assert.match(src, /saved\[theme\]/);
 });

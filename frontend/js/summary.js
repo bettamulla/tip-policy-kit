@@ -94,11 +94,18 @@
             "No summary yet. It can be generated once at least 5 responses are recorded. You can still record a response and outcome below; staff will see it once this consultation is closed.";
           meta.textContent = "No summary yet";
           themesBlock.hidden = false;
+          let saved = {};
+          try {
+            const data = await apiFetch(`/api/consultations/${consultationId}/summary/outcomes`);
+            saved = data.theme_outcomes || {};
+          } catch {
+            // Editors still render empty if the read fails.
+          }
           themeList.innerHTML = OUTCOME_THEMES.map(
             ([theme, label]) => `<li>${escapeHtml(label)}
               <div class="field mt-1">
                 <label for="outcome-${escapeHtml(theme)}">Your response and outcome — shown to staff once the consultation is closed</label>
-                <textarea id="outcome-${escapeHtml(theme)}" data-outcome-theme="${escapeHtml(theme)}" rows="3" maxlength="2000"></textarea>
+                <textarea id="outcome-${escapeHtml(theme)}" data-outcome-theme="${escapeHtml(theme)}" rows="3" maxlength="2000">${escapeHtml(saved[theme] || "")}</textarea>
                 <button type="button" class="btn btn-secondary btn-compact" data-outcome-save="${escapeHtml(theme)}">Save outcome</button>
               </div></li>`,
           ).join("");

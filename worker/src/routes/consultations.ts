@@ -78,6 +78,7 @@ export async function handleConsultationsRequest(request: Request, env: Env): Pr
     if (rest[2] === "generate" && request.method === "POST") return generateSummaryRoute(request, env, id);
     if (rest[2] === "publish" && request.method === "POST") return publishSummaryRoute(request, env, id);
     if (rest[2] === "download" && request.method === "GET") return downloadSummaryRoute(request, env, id);
+    if (rest[2] === "outcomes" && request.method === "GET") return getThemeOutcomesRoute(request, env, id);
     if (rest[2] === "outcomes" && request.method === "PUT") return updateThemeOutcomeRoute(request, env, id);
   }
 
@@ -524,6 +525,16 @@ async function updateSummaryRoute(request: Request, env: Env, id: string): Promi
     }
     throw error;
   }
+}
+
+/** Owner-only read of saved theme outcomes (works before any summary exists). */
+async function getThemeOutcomesRoute(request: Request, env: Env, id: string): Promise<Response> {
+  const owner = await requireBusinessOwner(request, env);
+  if (isResponse(owner)) return owner;
+  const consultation = await getConsultationForBusiness(env.DB, id, owner.business.id);
+  if (!consultation) return errorResponse("Consultation not found", "NOT_FOUND", 404);
+  const outcomes = await listThemeOutcomes(env.DB, id);
+  return jsonResponse({ consultation_id: id, theme_outcomes: outcomes });
 }
 
 /**
