@@ -23,7 +23,13 @@ export async function requireBusinessOwner(
       400,
     );
   }
-  if (!(await hasConfirmedPayment(env.DB, business.id))) {
+  // TEMPORARY local-testing bypass: set DEV_BYPASS_PAYMENT=true in
+  // worker/.dev.vars (never in production) to skip the payment gate while
+  // testing. Remove the flag (and this check) before launch.
+  if (
+    env.DEV_BYPASS_PAYMENT !== "true" &&
+    !(await hasConfirmedPayment(env.DB, business.id))
+  ) {
     return errorResponse(
       "Payment is required before using the workspace. Complete checkout to continue.",
       "PAYMENT_REQUIRED",

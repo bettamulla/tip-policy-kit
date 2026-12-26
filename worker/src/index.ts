@@ -15,6 +15,7 @@ export interface Env {
   EMAIL_API_KEY?: string;
   EMAIL_FROM?: string;
   DEV_LOG_RESET_TOKENS?: string;
+  DEV_BYPASS_PAYMENT?: string;
   CONSULTATION_RETENTION_DAYS?: string;
 }
 
