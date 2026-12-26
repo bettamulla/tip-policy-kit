@@ -14,3 +14,8 @@
 - Changed: outcomes_published_at gate (migration 0007); "Publish responses to staff" works without a summary, confirms, then freezes; publishing a summary publishes responses too; staff visibility and all on-screen wording aligned to the publish action.
 - Tested: typecheck clean; npm test 113 worker + 9 frontend pass (hidden until publish, freeze 409, republish 409, summary-publish sets outcomes_published_at).
 - Unsure: JS publish flow verified by API tests plus static assertions, not a live browser run.
+
+## T4
+- Changed: outcome textarea input events re-enable that theme's Save button and restore its label after a save.
+- Tested: typecheck clean; npm test 113 worker + 9 frontend pass (static assertions for the input listener; JS syntax checked).
+- Unsure: re-enable behaviour verified statically, not in a live browser.

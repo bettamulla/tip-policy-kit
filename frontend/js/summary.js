@@ -198,6 +198,17 @@
     }
   });
 
+  themeList.addEventListener("input", (event) => {
+    const field = event.target.closest("textarea[data-outcome-theme]");
+    if (!field) return;
+    const theme = field.getAttribute("data-outcome-theme");
+    const button = themeList.querySelector(`button[data-outcome-save="${theme}"]`);
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Save outcome";
+    }
+  });
+
   themeList.addEventListener("click", async (event) => {
     const button = event.target.closest("button[data-outcome-save]");
     if (!button) return;

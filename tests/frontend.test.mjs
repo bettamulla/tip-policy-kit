@@ -179,4 +179,6 @@ test("outcome saving preserves other editors and publish warns about unsaved tex
   assert.match(src, /saved\[theme\]/);
   assert.match(src, /Publish responses to staff/);
   assert.match(src, /outcomes_published_at/);
+  assert.match(src, /addEventListener\("input"/);
+  assert.match(src, /button\.disabled = false/);
 });
