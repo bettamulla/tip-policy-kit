@@ -24,3 +24,8 @@
 - Changed: new worker/test/journeys.test.ts covering register->consult->respond (shared IP, distinct tokens)->close->owner outcomes->publish->policy->markdown/PDF for teams of 3 and 6.
 - Tested: typecheck clean; npm test 115 worker + 9 frontend pass.
 - Unsure: PDF asserted by header/bytes and shared markdown content, not rendered-text extraction.
+
+## T6
+- Changed: new worker/test/isolation.test.ts — business B gets 404 on all 18 consultation/summary/outcome/policy routes into A's resources, self-scoped export/status leak nothing of A's, anon 401, cron wrong-secret 401, A's records intact afterwards. No code gaps found, so no production changes.
+- Tested: typecheck clean; npm test 116 worker + 9 frontend pass.
+- Unsure: logout is session-self-scoped by construction and not exercised cross-business.
