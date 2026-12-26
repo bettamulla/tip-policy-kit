@@ -8,4 +8,4 @@
 - [x] T6: Test that one business cannot read or change another's data on every authenticated route. Fix any gap.
 - [x] T7: Write DECISIONS.md: how one person could submit repeatedly, and 3 options with their cost to anonymity. Do not build any.
 - [x] T8: Write LAUNCH.md: every unset key, ID, link, email setting and legal detail, where each goes, and the steps to set it. Never invent values.
-- [ ] T9: List every legal claim in the UI and generated policy in CLAIMS.md with an official source (gov.uk, Acas, legislation.gov.uk). Mark any you cannot verify. Change no legal wording.
+- [x] T9: List every legal claim in the UI and generated policy in CLAIMS.md with an official source (gov.uk, Acas, legislation.gov.uk). Mark any you cannot verify. Change no legal wording.

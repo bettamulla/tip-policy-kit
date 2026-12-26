@@ -39,3 +39,8 @@
 - Changed: LAUNCH.md inventories every unset key/ID/link/email setting/legal detail from wrangler.toml, Env, config.js, .env.example and the legal pages, with where each goes and how to set it; no values invented; unused STRIPE_SECRET_KEY/SESSION_SECRET flagged.
 - Tested: typecheck clean; npm test 116 worker + 9 frontend pass (docs only).
 - Unsure: Pages-vs-Vercel choice and staging D1 separation are operator decisions flagged in the doc.
+
+## T9
+- Changed: CLAIMS.md audits every legal claim in the UI and generated policy against ERA 1996 s.27I / ERA 2025 s.14, the revised Code of Practice, GOV.UK, Acas and UK GDPR; unverifiable/partial claims flagged (UK-vs-E&W+S scope, Acas feedback-records tension, controller allocation, "in writing when paid"). No legal wording changed.
+- Tested: typecheck clean; npm test 116 worker + 9 frontend pass (docs only).
+- Unsure: claim 8 ("in writing when tips are paid") and claim 13 (controller allocation) could not be verified from official sources checked.
