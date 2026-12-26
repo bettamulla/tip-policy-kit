@@ -37,6 +37,12 @@ async function seedBusiness(token: string, name: string): Promise<void> {
     }),
   });
   expect(response.status).toBe(200);
+  const business = (await response.json()) as { id: string };
+  await typedEnv.DB.prepare(
+    "INSERT INTO payments (id, business_id, stripe_session_id, stripe_payment_intent, amount, currency, status, created_at) VALUES (?, ?, ?, NULL, 2900, 'gbp', 'confirmed', ?)",
+  )
+    .bind(crypto.randomUUID(), business.id, `cs_test_${crypto.randomUUID()}`, new Date().toISOString())
+    .run();
 }
 
 async function createConsultation(token: string, title = "Security consultation"): Promise<string> {
@@ -75,6 +81,7 @@ beforeEach(async () => {
     typedEnv.DB.prepare("DELETE FROM policies"),
     typedEnv.DB.prepare("DELETE FROM consultation_summaries"),
     typedEnv.DB.prepare("DELETE FROM consultation_submissions"),
+    typedEnv.DB.prepare("DELETE FROM consultation_theme_outcomes"),
     typedEnv.DB.prepare("DELETE FROM consultations"),
     typedEnv.DB.prepare("DELETE FROM password_reset_tokens"),
     typedEnv.DB.prepare("DELETE FROM sessions"),
@@ -276,6 +283,7 @@ describe("consultation URL penetration tests", () => {
       "id",
       "opens_at",
       "status",
+      "theme_outcomes",
       "title",
     ]);
     const serialized = JSON.stringify(body);

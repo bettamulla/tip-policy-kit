@@ -225,6 +225,14 @@ export interface ConsultationRecord {
   closes_at: string;
   status: string;
   representative_involved: number;
+  representative_name: string | null;
+  representative_role: string | null;
+  representative_involved_at: string | null;
+  eligible_worker_count: number | null;
+  outcomes_published_at: string | null;
+  invite_method: string | null;
+  notified_at: string | null;
+  closed_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -236,6 +244,11 @@ export interface ConsultationInput {
   opens_at: string;
   closes_at: string;
   representative_involved: number;
+  representative_name: string | null;
+  representative_role: string | null;
+  representative_involved_at: string | null;
+  invite_method: string | null;
+  notified_at: string | null;
 }
 
 export async function createConsultation(
@@ -243,18 +256,22 @@ export async function createConsultation(
   businessId: string,
   input: ConsultationInput,
   now: string,
+  eligibleWorkerCount: number | null,
 ): Promise<ConsultationRecord> {
   const consultation: ConsultationRecord = {
     id: generateId(),
     business_id: businessId,
     ...input,
+    eligible_worker_count: eligibleWorkerCount,
+    outcomes_published_at: null,
+    closed_at: null,
     status: "open",
     created_at: now,
     updated_at: now,
   };
   await db
     .prepare(
-      "INSERT INTO consultations (id, business_id, consultation_type, title, description, opens_at, closes_at, status, representative_involved, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO consultations (id, business_id, consultation_type, title, description, opens_at, closes_at, status, representative_involved, representative_name, representative_role, representative_involved_at, eligible_worker_count, outcomes_published_at, invite_method, notified_at, closed_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     )
     .bind(
       consultation.id,
@@ -266,6 +283,14 @@ export async function createConsultation(
       consultation.closes_at,
       consultation.status,
       consultation.representative_involved,
+      consultation.representative_name,
+      consultation.representative_role,
+      consultation.representative_involved_at,
+      consultation.eligible_worker_count,
+      consultation.outcomes_published_at,
+      consultation.invite_method,
+      consultation.notified_at,
+      consultation.closed_at,
       consultation.created_at,
       consultation.updated_at,
     )
@@ -330,7 +355,7 @@ export async function updateConsultation(
   db: D1Database,
   id: string,
   businessId: string,
-  fields: Partial<Pick<ConsultationInput, "title" | "description" | "opens_at" | "closes_at" | "representative_involved">>,
+  fields: Partial<Pick<ConsultationInput, "title" | "description" | "opens_at" | "closes_at" | "representative_involved" | "representative_name" | "representative_role" | "representative_involved_at" | "invite_method" | "notified_at">>,
   now: string,
 ): Promise<ConsultationRecord | null> {
   const current = await getConsultationForBusiness(db, id, businessId);
@@ -338,7 +363,7 @@ export async function updateConsultation(
   const updated: ConsultationRecord = { ...current, ...fields, updated_at: now };
   await db
     .prepare(
-      "UPDATE consultations SET title = ?, description = ?, opens_at = ?, closes_at = ?, representative_involved = ?, updated_at = ? WHERE id = ? AND business_id = ?",
+      "UPDATE consultations SET title = ?, description = ?, opens_at = ?, closes_at = ?, representative_involved = ?, representative_name = ?, representative_role = ?, representative_involved_at = ?, invite_method = ?, notified_at = ?, updated_at = ? WHERE id = ? AND business_id = ?",
     )
     .bind(
       updated.title,
@@ -346,6 +371,11 @@ export async function updateConsultation(
       updated.opens_at,
       updated.closes_at,
       updated.representative_involved,
+      updated.representative_name,
+      updated.representative_role,
+      updated.representative_involved_at,
+      updated.invite_method,
+      updated.notified_at,
       updated.updated_at,
       id,
       businessId,
@@ -362,9 +392,9 @@ export async function closeConsultation(
 ): Promise<boolean> {
   const result = await db
     .prepare(
-      "UPDATE consultations SET status = 'closed', updated_at = ? WHERE id = ? AND business_id = ? AND status = 'open'",
+      "UPDATE consultations SET status = 'closed', closed_at = ?, updated_at = ? WHERE id = ? AND business_id = ? AND status = 'open'",
     )
-    .bind(now, id, businessId)
+    .bind(now, now, id, businessId)
     .run();
   return (result.meta.changes ?? 0) === 1;
 }
@@ -822,6 +852,92 @@ export async function getLatestPaymentByBusinessId(
       .bind(businessId)
       .first<PaymentRecord>()) ?? null
   );
+}
+
+/** True when the business has at least one Stripe-confirmed payment. */
+export async function hasConfirmedPayment(db: D1Database, businessId: string): Promise<boolean> {
+  const row = await db
+    .prepare("SELECT 1 AS ok FROM payments WHERE business_id = ? AND status = 'confirmed' LIMIT 1")
+    .bind(businessId)
+    .first();
+  return row !== null;
+}
+
+export interface ThemeOutcomeRecord {
+  consultation_id: string;
+  theme: string;
+  response_text: string;
+  updated_at: string;
+}
+
+/** Owner-written response/outcome for one consultation theme point. */
+export async function upsertThemeOutcome(
+  db: D1Database,
+  consultationId: string,
+  theme: string,
+  responseText: string,
+  now: string,
+): Promise<void> {
+  await db
+    .prepare(
+      "INSERT INTO consultation_theme_outcomes (consultation_id, theme, response_text, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(consultation_id, theme) DO UPDATE SET response_text = excluded.response_text, updated_at = excluded.updated_at",
+    )
+    .bind(consultationId, theme, responseText, now)
+    .run();
+}
+
+export async function deleteThemeOutcome(
+  db: D1Database,
+  consultationId: string,
+  theme: string,
+): Promise<void> {
+  await db
+    .prepare("DELETE FROM consultation_theme_outcomes WHERE consultation_id = ? AND theme = ?")
+    .bind(consultationId, theme)
+    .run();
+}
+
+/** Map of theme id -> owner-written outcome text for a consultation. */
+export async function listThemeOutcomes(
+  db: D1Database,
+  consultationId: string,
+): Promise<Record<string, string>> {
+  const { results } = await db
+    .prepare("SELECT theme, response_text FROM consultation_theme_outcomes WHERE consultation_id = ?")
+    .bind(consultationId)
+    .all<ThemeOutcomeRecord>();
+  const outcomes: Record<string, string> = {};
+  for (const row of results) outcomes[row.theme] = row.response_text;
+  return outcomes;
+}
+
+/** All owner theme outcomes for a business's consultations (data export). */
+export async function listThemeOutcomesByBusiness(
+  db: D1Database,
+  businessId: string,
+): Promise<ThemeOutcomeRecord[]> {
+  const { results } = await db
+    .prepare(
+      "SELECT o.consultation_id, o.theme, o.response_text, o.updated_at FROM consultation_theme_outcomes o JOIN consultations c ON c.id = o.consultation_id WHERE c.business_id = ? ORDER BY o.consultation_id, o.theme",
+    )
+    .bind(businessId)
+    .all<ThemeOutcomeRecord>();
+  return results;
+}
+
+/** Publishes owner responses to staff (once only). Returns false if already published. */
+export async function publishThemeOutcomes(
+  db: D1Database,
+  consultationId: string,
+  now: string,
+): Promise<boolean> {
+  const result = await db
+    .prepare(
+      "UPDATE consultations SET outcomes_published_at = ? WHERE id = ? AND outcomes_published_at IS NULL",
+    )
+    .bind(now, consultationId)
+    .run();
+  return (result.meta.changes ?? 0) === 1;
 }
 
 /**

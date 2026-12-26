@@ -7,6 +7,7 @@
  */
 
 import type { BusinessRecord, ConsultationRecord, ConsultationSummaryRecord } from "./db";
+import { THEMES } from "./summary";
 
 export type PolicyType = "proposed" | "revised" | "final";
 
@@ -53,6 +54,57 @@ function businessTypeLabel(value: string): string {
   return value.replace(/_/g, " ");
 }
 
+/**
+ * Owner-written response/outcome lines for every saved theme response,
+ * whether or not a summary exists and whether or not the theme reached the
+ * disclosure threshold. No response counts are shown for suppressed themes.
+ * Whitespace (including line breaks) is collapsed so saved text cannot
+ * forge markdown headings in the generated document.
+ */
+function themeOutcomeLines(outcomes: Record<string, string> | undefined): string[] {
+  if (!outcomes) return [];
+  return THEMES.filter((theme) => outcomes[theme.id]?.trim()).map(
+    (theme) => `- ${theme.label}: ${outcomes[theme.id]!.replace(/\s+/g, " ").trim()}`,
+  );
+}
+
+/**
+ * Aggregate consultation evidence for section 6: invitation, cohort size,
+ * response count/rate, and representative involvement. Counts only — never
+ * individual respondents.
+ */
+function consultationEvidenceLines(
+  consultation: ConsultationRecord,
+  responseCount: number | null | undefined,
+): string[] {
+  const lines: string[] = [];
+  if (consultation.invite_method || consultation.notified_at) {
+    lines.push(
+      `- Invitation: ${consultation.invite_method ?? "not recorded"}${consultation.notified_at ? ` (staff notified ${consultation.notified_at.slice(0, 10)})` : ""}.`,
+    );
+  }
+  if (consultation.eligible_worker_count != null) {
+    const rate =
+      responseCount != null && consultation.eligible_worker_count > 0
+        ? ` (${Math.round((responseCount / consultation.eligible_worker_count) * 100)}% response rate)`
+        : "";
+    lines.push(
+      `- Cohort: ${consultation.eligible_worker_count} eligible workers${responseCount != null ? `; responses received: ${responseCount}${rate}` : ""}.`,
+    );
+  } else if (responseCount != null) {
+    lines.push(`- Responses received: ${responseCount}.`);
+  }
+  if (consultation.representative_involved) {
+    const who = consultation.representative_name
+      ? `${consultation.representative_name}${consultation.representative_role ? ` (${consultation.representative_role})` : ""}`
+      : "staff representatives";
+    lines.push(
+      `- Representative: ${who}${consultation.representative_involved_at ? `, involved from ${consultation.representative_involved_at.slice(0, 10)}` : ""}.`,
+    );
+  }
+  return lines;
+}
+
 export interface PolicyRenderInput {
   business: BusinessRecord;
   consultation: ConsultationRecord | null;
@@ -60,6 +112,8 @@ export interface PolicyRenderInput {
   policyType: PolicyType;
   version: number;
   generatedAt: string;
+  responseCount?: number | null;
+  themeOutcomes?: Record<string, string>;
 }
 
 export function renderPolicy(input: PolicyRenderInput): string {
@@ -123,6 +177,13 @@ export function renderPolicy(input: PolicyRenderInput): string {
       `An anonymised summary was prepared from the consultation${consultation ? ` \"${consultation.title}\"` : ""}. It reports grouped themes only, never individual responses.`,
       "",
     );
+    if (consultation) {
+      lines.push(...consultationEvidenceLines(consultation, input.responseCount));
+    }
+    const outcomeLines = themeOutcomeLines(input.themeOutcomes);
+    if (outcomeLines.length > 0) {
+      lines.push("", "Owner response and outcome by theme:", ...outcomeLines);
+    }
     if (summary.agreement_areas) {
       lines.push(`- Agreement was most common on: ${summary.agreement_areas}`);
     }
@@ -144,6 +205,13 @@ export function renderPolicy(input: PolicyRenderInput): string {
         ? "The consultation is recorded but no summary has been generated yet. Generate and publish the summary before finalising this policy."
         : "No consultation is linked to this policy yet. Consult workers and summarise their feedback before finalising.",
     );
+    if (consultation) {
+      lines.push(...consultationEvidenceLines(consultation, input.responseCount));
+      const outcomeLines = themeOutcomeLines(input.themeOutcomes);
+      if (outcomeLines.length > 0) {
+        lines.push("", "Owner response and outcome by theme:", ...outcomeLines);
+      }
+    }
   }
 
   lines.push(

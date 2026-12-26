@@ -27,7 +27,7 @@
         <h2>1. What we collect</h2>
         <ul>
           <li><strong>Business account:</strong> email address, hashed password and the business profile details you enter (name, type, workplace location, applicable jurisdiction, worker count, tipping arrangements and policy status).</li>
-          <li><strong>Consultation feedback:</strong> free-text views submitted through a consultation link. Worker names are not requested. Technical information (such as an IP-derived short-lived deduplication hash) is used to prevent duplicate submissions where reasonably possible without unnecessarily identifying staff.</li>
+          <li><strong>Consultation feedback:</strong> free-text views submitted through a consultation link. Worker names are not requested. Technical information (such as a random per-browser token, stored only as a one-way hash) is used to prevent duplicate submissions from the same browser without identifying staff.</li>
           <li><strong>Payment records:</strong> payment confirmation from Stripe. Full card details are handled by Stripe and are not stored by Vailmoot.</li>
         </ul>
 

@@ -204,13 +204,15 @@ dashboard shell. It is deployed with `wrangler pages deploy frontend`.
   the secret is missing. For local development use Cloudflare's always-pass
   test keys (site `1x00000000000000000000AA`, secret
   `1x0000000000000000000000000000000AA`).
-- **Duplicate prevention**: a SHA-256 hash of `IP | consultation | UTC day` is
-  stored instead of any identifier, and the insert is guarded in a single SQL
-  statement. The same device cannot submit twice to one consultation in a day.
-- **Rate limiting**: 3 submission attempts per hour per IP (best-effort,
-  in-memory, per isolate).
+- **Duplicate prevention**: the browser generates a random per-consultation
+  token, stored locally; the server keeps only a SHA-256 hash of
+  `token | consultation` and guards the insert in a single SQL statement.
+  The same browser cannot submit twice to one consultation, while different
+  staff sharing one Wi-Fi each submit normally.
+- **Rate limiting**: 60 submission attempts per hour per consultation and IP,
+  counted only after Turnstile passes (best-effort, in-memory, per isolate).
 - **Privacy**: the employer submissions endpoint returns only aggregates
-  (total, first/last timestamps, k≥5 disclosure threshold). Raw individual
+  (total and the k≥5 disclosure threshold; no timestamps). Raw individual
   feedback is never returned; themes and summaries arrive with the M6 summary
   engine.
 - **Frontend**: `consultations.html` manages consultations and shares staff

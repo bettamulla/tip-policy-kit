@@ -5,13 +5,14 @@
     const url = config.paymentLinkUrl;
     if (!url) {
       button.disabled = true;
-      button.textContent = "Checkout coming soon";
       button.setAttribute(
         "title",
         "Set the public Stripe Payment Link URL in frontend/js/config.js",
       );
       return;
     }
+    document.body.classList.add("has-payment-link");
+    button.disabled = false;
     button.addEventListener("click", () => {
       window.location.assign(url);
     });

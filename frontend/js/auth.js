@@ -50,4 +50,14 @@
     showStatus(status, "Password updated. Please log in with your new password.", "success");
     activate(document.getElementById("tab-login"));
   });
+
+  // Reset emails link here with ?token=...: pre-fill the reset form.
+  const urlToken = new URLSearchParams(window.location.search).get("token");
+  if (urlToken) {
+    const tokenInput = document.getElementById("reset-token");
+    if (tokenInput) tokenInput.value = urlToken;
+    const forgotTab = document.getElementById("tab-forgot");
+    if (forgotTab) activate(forgotTab);
+    window.history.replaceState({}, "", window.location.pathname);
+  }
 })();

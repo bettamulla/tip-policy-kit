@@ -159,3 +159,26 @@ test("stylesheet keeps the Hallmark floor: tokens, no slop transitions, reduced 
   assert.match(headers, /X-Content-Type-Options: nosniff/);
   assert.match(headers, /X-Frame-Options: DENY/);
 });
+
+test("payment-required errors offer a checkout button", () => {
+  const api = read("js/api.js");
+  assert.match(api, /showPaymentRequired/);
+  assert.match(api, /\/api\/payments\/link/);
+  for (const page of ["js/consultations.js", "js/dashboard.js", "js/policies.js", "js/summary.js"]) {
+    const src = read(page);
+    assert.match(src, /PAYMENT_REQUIRED/, page);
+    assert.match(src, /showPaymentRequired/, page);
+  }
+});
+
+test("outcome saving preserves other editors and publish warns about unsaved text", () => {
+  const src = read("js/summary.js");
+  assert.match(src, /button\.textContent = "Saved"/);
+  assert.match(src, /unsaved outcome text will be lost/);
+  assert.match(src, /OUTCOME_THEMES/);
+  assert.match(src, /saved\[theme\]/);
+  assert.match(src, /Publish responses to staff/);
+  assert.match(src, /outcomes_published_at/);
+  assert.match(src, /addEventListener\("input"/);
+  assert.match(src, /button\.disabled = false/);
+});

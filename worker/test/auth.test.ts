@@ -1,6 +1,7 @@
 import { env, SELF } from "cloudflare:test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sha256Hex } from "../src/lib/crypto";
+import { resetRateLimits } from "../src/middleware/rateLimit";
 import type { Env } from "../src/index";
 
 const typedEnv = env as unknown as Env;
@@ -60,6 +61,7 @@ async function issueResetToken(email = EMAIL): Promise<string> {
 }
 
 beforeEach(async () => {
+  resetRateLimits();
   await resetDb();
 });
 
@@ -199,6 +201,49 @@ describe("password reset", () => {
         })
       ).status,
     ).toBe(400);
+  });
+
+  it("emails the reset token via Resend when the dev log is off", async () => {
+    await register();
+    const sent: Array<{ to: string[]; subject: string; text: string }> = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toContain("api.resend.com");
+      sent.push(JSON.parse(String(init?.body)) as { to: string[]; subject: string; text: string });
+      return new Response(JSON.stringify({ id: "email_1" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    const previousKey = typedEnv.EMAIL_API_KEY;
+    const previousFrom = typedEnv.EMAIL_FROM;
+    const previousDev = typedEnv.DEV_LOG_RESET_TOKENS;
+    const EMAIL_KEY_PROP = "EMAIL_API_KEY";
+    typedEnv[EMAIL_KEY_PROP] = "re_test_key";
+    typedEnv.EMAIL_FROM = "noreply@vailmoot.test";
+    typedEnv.DEV_LOG_RESET_TOKENS = undefined;
+    try {
+      expect((await post("/api/auth/forgot-password", { email: EMAIL })).status).toBe(202);
+    } finally {
+      typedEnv[EMAIL_KEY_PROP] = previousKey;
+      typedEnv.EMAIL_FROM = previousFrom;
+      typedEnv.DEV_LOG_RESET_TOKENS = previousDev;
+      vi.unstubAllGlobals();
+    }
+
+    expect(sent).toHaveLength(1);
+    const message = sent[0]!;
+    expect(message.to).toEqual([EMAIL]);
+    expect(message.subject).toContain("Reset your Vailmoot password");
+    const token = message.text.match(/[0-9a-f]{64}/)?.[0];
+    expect(token).toBeDefined();
+
+    expect(
+      (await post("/api/auth/reset-password", { token: token!, password: "emailed-new-password" }))
+        .status,
+    ).toBe(204);
+    expect(
+      (await post("/api/auth/login", { email: EMAIL, password: "emailed-new-password" })).status,
+    ).toBe(200);
   });
 });
 

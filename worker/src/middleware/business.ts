@@ -1,4 +1,4 @@
-import { getBusinessByUserId, type BusinessRecord } from "../lib/db";
+import { getBusinessByUserId, hasConfirmedPayment, type BusinessRecord } from "../lib/db";
 import { errorResponse } from "./errors";
 import { isResponse, requireAuth } from "./auth";
 import type { Env } from "../index";
@@ -21,6 +21,13 @@ export async function requireBusinessOwner(
       "Complete your business profile before continuing",
       "BUSINESS_REQUIRED",
       400,
+    );
+  }
+  if (!(await hasConfirmedPayment(env.DB, business.id))) {
+    return errorResponse(
+      "Payment is required before using the workspace. Complete checkout to continue.",
+      "PAYMENT_REQUIRED",
+      402,
     );
   }
   return { business };

@@ -1,5 +1,5 @@
 (function () {
-  const { apiFetch, escapeHtml, getToken, setToken, showStatus } = window.TipPolicyKit || {};
+  const { apiFetch, escapeHtml, getToken, setToken, showPaymentRequired, showStatus } = window.TipPolicyKit || {};
   const status = document.getElementById("form-status");
   const form = document.getElementById("create-form");
   const list = document.getElementById("consultation-list");
@@ -40,9 +40,12 @@
           <article class="stock panel consultation-item" data-id="${escapeHtml(item.id)}">
             <h3>${escapeHtml(item.title)}</h3>
             <p class="field-hint">
-              ${escapeHtml(formatType(item.consultation_type))} · ${escapeHtml(item.status)} · responses: ${Number(item.submission_count) || 0}
+              ${escapeHtml(formatType(item.consultation_type))} · ${escapeHtml(item.status)} · responses: ${Number(item.submission_count) || 0}${item.eligible_worker_count ? ` of ${Number(item.eligible_worker_count)} in cohort` : ""}
             </p>
             <p>Open from ${escapeHtml(formatDate(item.opens_at))} to ${escapeHtml(formatDate(item.closes_at))}.</p>
+            ${item.representative_name ? `<p class="field-hint">Representative: ${escapeHtml(item.representative_name)}${item.representative_role ? ` (${escapeHtml(item.representative_role)})` : ""}${item.representative_involved_at ? `, involved from ${escapeHtml(formatDate(item.representative_involved_at))}` : ""}</p>` : ""}
+            ${item.invite_method || item.notified_at ? `<p class="field-hint">${item.invite_method ? `Invited via ${escapeHtml(item.invite_method)}` : "Invited"}${item.notified_at ? ` · notified ${escapeHtml(formatDate(item.notified_at))}` : ""}</p>` : ""}
+            ${item.eligible_worker_count ? `<p class="field-hint">Response rate: ${Math.round(((Number(item.submission_count) || 0) / Number(item.eligible_worker_count)) * 100)}%</p>` : ""}
             <div class="consultation-actions">
               <a class="btn btn-secondary btn-compact" href="summary.html?id=${escapeHtml(item.id)}">Summary</a>
               <button type="button" class="btn btn-secondary btn-compact" data-action="copy" data-link="${escapeHtml(publicLink)}">Copy staff link</button>
@@ -66,7 +69,7 @@
         showStatus(status, "Complete your business profile first.", "error");
         return;
       }
-      showStatus(status, error.message || "Could not load consultations", "error");
+      if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not load consultations", "error"); }
     }
   }
 
@@ -85,6 +88,11 @@
           opens_at: toIso(fields.opens_at),
           closes_at: toIso(fields.closes_at),
           representative_involved: form.elements.representative_involved.checked,
+          representative_name: fields.representative_name?.trim() || null,
+          representative_role: fields.representative_role?.trim() || null,
+          representative_involved_at: fields.representative_involved_at || null,
+          invite_method: fields.invite_method?.trim() || null,
+          notified_at: fields.notified_at || null,
         },
       });
       form.reset();
@@ -92,7 +100,7 @@
       await load();
     } catch (error) {
       if (handleAuthError(error)) return;
-      showStatus(status, error.message || "Could not create the consultation", "error");
+      if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not create the consultation", "error"); }
     }
   });
 
@@ -121,7 +129,7 @@
         await load();
       } catch (error) {
         if (handleAuthError(error)) return;
-        showStatus(status, error.message || "Could not close the consultation", "error");
+        if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not close the consultation", "error"); }
       }
     }
   });

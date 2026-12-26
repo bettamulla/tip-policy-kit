@@ -18,6 +18,25 @@
       : date.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
   }
 
+  /**
+   * Per-browser random token (stored locally, per consultation) used only to
+   * stop the same browser submitting twice. Distinct devices on shared
+   * Wi-Fi each get their own token, so co-workers are never blocked by IP.
+   */
+  function respondentToken() {
+    const key = `vailmoot_respondent_${consultationId}`;
+    try {
+      let token = window.localStorage.getItem(key);
+      if (!token) {
+        token = crypto.randomUUID();
+        window.localStorage.setItem(key, token);
+      }
+      return token;
+    } catch {
+      return crypto.randomUUID();
+    }
+  }
+
   function renderInfo(info) {
     document.getElementById("consult-title").textContent = info.title;
     const metaParts = [];
@@ -26,6 +45,14 @@
     document.getElementById("consult-meta").textContent = metaParts.join(". ");
     if (info.description) {
       document.getElementById("consult-description").innerHTML = `<p>${escapeHtml(info.description)}</p>`;
+    }
+    const outcomesBlock = document.getElementById("consult-outcomes");
+    const outcomesList = document.getElementById("consult-outcomes-list");
+    if (Array.isArray(info.theme_outcomes) && info.theme_outcomes.length > 0) {
+      outcomesList.innerHTML = info.theme_outcomes
+        .map((o) => `<li><strong>${escapeHtml(o.label)}:</strong> ${escapeHtml(o.response_text)}</li>`)
+        .join("");
+      outcomesBlock.hidden = false;
     }
     isOpen =
       info.status === "open" &&
@@ -80,6 +107,7 @@
         body: {
           feedback_text: form.elements.feedback_text.value,
           turnstile_token: turnstileToken,
+          respondent_token: respondentToken(),
         },
       });
       form.hidden = true;

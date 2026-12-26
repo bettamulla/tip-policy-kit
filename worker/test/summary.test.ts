@@ -30,7 +30,7 @@ async function registerOwner(email = "summary-owner@example.co.uk"): Promise<str
 }
 
 async function seedBusiness(token: string): Promise<void> {
-  await SELF.fetch(`${API}/api/business`, {
+  const response = await SELF.fetch(`${API}/api/business`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify({
@@ -41,6 +41,12 @@ async function seedBusiness(token: string): Promise<void> {
       worker_count: 9,
     }),
   });
+  const business = (await response.json()) as { id: string };
+  await typedEnv.DB.prepare(
+    "INSERT INTO payments (id, business_id, stripe_session_id, stripe_payment_intent, amount, currency, status, created_at) VALUES (?, ?, ?, NULL, 2900, 'gbp', 'confirmed', ?)",
+  )
+    .bind(crypto.randomUUID(), business.id, `cs_test_${crypto.randomUUID()}`, new Date().toISOString())
+    .run();
 }
 
 async function createConsultation(token: string): Promise<Consultation> {
@@ -87,6 +93,7 @@ async function setup(responses = RESPONSES): Promise<{ token: string; id: string
   await seedBusiness(token);
   const consultation = await createConsultation(token);
   await seedResponses(consultation.id, responses);
+  await closeConsultation(token, consultation.id);
   return { token, id: consultation.id };
 }
 
@@ -94,6 +101,7 @@ beforeEach(async () => {
   await typedEnv.DB.batch([
     typedEnv.DB.prepare("DELETE FROM consultation_summaries"),
     typedEnv.DB.prepare("DELETE FROM consultation_submissions"),
+    typedEnv.DB.prepare("DELETE FROM consultation_theme_outcomes"),
     typedEnv.DB.prepare("DELETE FROM consultations"),
     typedEnv.DB.prepare("DELETE FROM password_reset_tokens"),
     typedEnv.DB.prepare("DELETE FROM sessions"),
@@ -109,6 +117,7 @@ describe("summary generation", () => {
     await seedBusiness(token);
     const consultation = await createConsultation(token);
     await seedResponses(consultation.id, RESPONSES.slice(0, 4));
+    await closeConsultation(token, consultation.id);
 
     const response = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/generate`, {
       method: "POST",
@@ -116,6 +125,27 @@ describe("summary generation", () => {
     });
     expect(response.status).toBe(400);
     expect((await response.json()) as { code: string }).toMatchObject({ code: "NOT_ENOUGH_RESPONSES" });
+  });
+
+  it("rejects generation and publication while the consultation is open", async () => {
+    const token = await registerOwner();
+    await seedBusiness(token);
+    const consultation = await createConsultation(token);
+    await seedResponses(consultation.id, RESPONSES);
+
+    const generateResponse = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/generate`, {
+      method: "POST",
+      headers: auth(token),
+    });
+    expect(generateResponse.status).toBe(409);
+    expect((await generateResponse.json()) as { code: string }).toMatchObject({ code: "CONSULTATION_OPEN" });
+
+    const publish = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/publish`, {
+      method: "POST",
+      headers: auth(token),
+    });
+    expect(publish.status).toBe(409);
+    expect((await publish.json()) as { code: string }).toMatchObject({ code: "CONSULTATION_OPEN" });
   });
 
   it("enforces k-anonymity and never includes raw feedback", async () => {
@@ -135,7 +165,8 @@ describe("summary generation", () => {
 
     const distribution = body.themes.find((theme) => theme.theme === "distribution")!;
     expect(distribution).toMatchObject({ responses: 5, included: true, agree: 3, disagree: 2 });
-    expect(body.themes.filter((theme) => theme.included)).toHaveLength(1);
+    expect(body.themes).toHaveLength(1);
+    expect(body.themes.every((theme) => theme.included)).toBe(true);
     expect(body.suppressed_themes).toBe(2);
     expect(body.agreement_areas).toContain("How tips are shared");
     expect(body.published).toBe(false);
@@ -202,13 +233,6 @@ describe("summary access and publication", () => {
     const { token, id } = await setup();
     await generate(token, id);
 
-    const early = await SELF.fetch(`${API}/api/consultations/${id}/summary/publish`, {
-      method: "POST",
-      headers: auth(token),
-    });
-    expect(early.status).toBe(409);
-
-    await closeConsultation(token, id);
     const publish = await SELF.fetch(`${API}/api/consultations/${id}/summary/publish`, {
       method: "POST",
       headers: auth(token),
@@ -249,7 +273,6 @@ describe("summary access and publication", () => {
     expect(edit.status).toBe(200);
     expect(await edit.json()).toMatchObject({ summary_text: "Edited by the employer before publishing." });
 
-    await closeConsultation(token, id);
     await SELF.fetch(`${API}/api/consultations/${id}/summary/publish`, {
       method: "POST",
       headers: auth(token),
@@ -281,4 +304,172 @@ describe("summary access and publication", () => {
       expect(response.status).toBe(400);
     }
   });
+
+  it("stores owner theme outcomes, hides them until publication, then shows staff", async () => {
+    const { token, id } = await setup();
+    await generate(token, id);
+
+    const put = await SELF.fetch(`${API}/api/consultations/${id}/summary/outcomes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({
+        theme: "distribution",
+        response_text: "We will keep the pool but weight shares by hours worked.",
+      }),
+    });
+    expect(put.status).toBe(200);
+    expect((await put.json()) as { theme_outcomes: Record<string, string> }).toMatchObject({
+      theme_outcomes: { distribution: "We will keep the pool but weight shares by hours worked." },
+    });
+
+    const badTheme = await SELF.fetch(`${API}/api/consultations/${id}/summary/outcomes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({ theme: "nonsense", response_text: "x" }),
+    });
+    expect(badTheme.status).toBe(400);
+
+    expect((await SELF.fetch(`${API}/api/consultations/${id}/summary`)).status).toBe(404);
+
+    expect(
+      (
+        await SELF.fetch(`${API}/api/consultations/${id}/summary/publish`, {
+          method: "POST",
+          headers: auth(token),
+        })
+      ).status,
+    ).toBe(200);
+
+    const anon = await SELF.fetch(`${API}/api/consultations/${id}/summary`);
+    expect(anon.status).toBe(200);
+    expect((await anon.json()) as { theme_outcomes: Record<string, string> }).toMatchObject({
+      theme_outcomes: { distribution: "We will keep the pool but weight shares by hours worked." },
+    });
+
+    const ownerView = (await (
+      await SELF.fetch(`${API}/api/consultations/${id}/summary`, { headers: auth(token) })
+    ).json()) as { outcomes_published_at: string | null };
+    expect(ownerView.outcomes_published_at).toBeTruthy();
+
+    const late = await SELF.fetch(`${API}/api/consultations/${id}/summary/outcomes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({ theme: "distribution", response_text: "Too late." }),
+    });
+    expect(late.status).toBe(409);
+  });
+
+  it("records outcomes without a summary and shows them to staff after close", async () => {
+    const token = await registerOwner();
+    await seedBusiness(token);
+    const consultation = await createConsultation(token);
+    await seedResponses(consultation.id, RESPONSES.slice(0, 3));
+
+    const put = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/outcomes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({
+        theme: "distribution",
+        response_text: "Small team: we will review shares at the next rota meeting.",
+      }),
+    });
+    expect(put.status).toBe(200);
+    expect((await put.json()) as { theme_outcomes: Record<string, string> }).toMatchObject({
+      theme_outcomes: { distribution: "Small team: we will review shares at the next rota meeting." },
+    });
+
+    const exported = await SELF.fetch(`${API}/api/business/export`, { headers: auth(token) });
+    expect(exported.status).toBe(200);
+    expect(
+      (await exported.json()) as { consultation_theme_outcomes: Array<Record<string, string>> },
+    ).toMatchObject({
+      consultation_theme_outcomes: [
+        {
+          consultation_id: consultation.id,
+          theme: "distribution",
+          response_text: "Small team: we will review shares at the next rota meeting.",
+        },
+      ],
+    });
+
+    const openPublic = (await (
+      await SELF.fetch(`${API}/api/consultations/${consultation.id}/public`)
+    ).json()) as { theme_outcomes: unknown[] };
+    expect(openPublic.theme_outcomes).toEqual([]);
+
+    await closeConsultation(token, consultation.id);
+    const stillHidden = (await (
+      await SELF.fetch(`${API}/api/consultations/${consultation.id}/public`)
+    ).json()) as { theme_outcomes: unknown[] };
+    expect(stillHidden.theme_outcomes).toEqual([]);
+
+    const publishOutcomes = await SELF.fetch(
+      `${API}/api/consultations/${consultation.id}/summary/outcomes/publish`,
+      { method: "POST", headers: auth(token) },
+    );
+    expect(publishOutcomes.status).toBe(200);
+    expect((await publishOutcomes.json()) as { outcomes_published_at: string | null }).toMatchObject({
+      outcomes_published_at: expect.any(String),
+    });
+
+    const closedPublic = (await (
+      await SELF.fetch(`${API}/api/consultations/${consultation.id}/public`)
+    ).json()) as {
+      theme_outcomes: Array<{ theme: string; label: string; response_text: string }>;
+    };
+    expect(closedPublic.theme_outcomes).toMatchObject([
+      {
+        theme: "distribution",
+        label: "How tips are shared",
+        response_text: "Small team: we will review shares at the next rota meeting.",
+      },
+    ]);
+
+    const latePut = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/outcomes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({ theme: "distribution", response_text: "Too late." }),
+    });
+    expect(latePut.status).toBe(409);
+
+    const republish = await SELF.fetch(
+      `${API}/api/consultations/${consultation.id}/summary/outcomes/publish`,
+      { method: "POST", headers: auth(token) },
+    );
+    expect(republish.status).toBe(409);
+  });
+
+  it("reloads saved outcomes for the owner when no summary exists", async () => {
+    const token = await registerOwner();
+    await seedBusiness(token);
+    const consultation = await createConsultation(token);
+    await seedResponses(consultation.id, RESPONSES.slice(0, 2));
+
+    const put = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/outcomes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", ...auth(token) },
+      body: JSON.stringify({ theme: "distribution", response_text: "Reloadable outcome text." }),
+    });
+    expect(put.status).toBe(200);
+
+    const get = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/outcomes`, {
+      headers: auth(token),
+    });
+    expect(get.status).toBe(200);
+    expect((await get.json()) as { theme_outcomes: Record<string, string> }).toMatchObject({
+      consultation_id: consultation.id,
+      theme_outcomes: { distribution: "Reloadable outcome text." },
+    });
+
+    const anon = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/outcomes`);
+    expect(anon.status).toBe(401);
+
+    const otherToken = await registerOwner("outcomes-other@example.co.uk");
+    await seedBusiness(otherToken);
+    const foreign = await SELF.fetch(`${API}/api/consultations/${consultation.id}/summary/outcomes`, {
+      headers: auth(otherToken),
+    });
+    expect(foreign.status).toBe(404);
+  });
+
 });

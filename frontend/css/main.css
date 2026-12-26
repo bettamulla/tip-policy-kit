@@ -107,6 +107,7 @@ body {
 
 html {
   scrollbar-color: var(--color-muted) var(--color-paper);
+  scrollbar-gutter: stable;
   scroll-padding-top: var(--space-2xl);
   -webkit-text-size-adjust: 100%;
 }
@@ -341,6 +342,21 @@ nav a[aria-current="page"] {
 
 .btn-block {
   width: 100%;
+}
+
+/* Purchase CTA: labels swap via a body class only. The button box has a
+   fixed min-height and JS never replaces text nodes after paint, so the
+   layout cannot shift in either configuration state. */
+.cta-label-configured {
+  display: none;
+}
+
+body.has-payment-link .cta-label-configured {
+  display: inline;
+}
+
+body.has-payment-link .cta-label-unconfigured {
+  display: none;
 }
 
 .btn-inline {

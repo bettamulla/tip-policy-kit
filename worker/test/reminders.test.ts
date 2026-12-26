@@ -26,7 +26,7 @@ async function registerOwner(email = "reminder-owner@example.co.uk"): Promise<st
 }
 
 async function seedBusiness(token: string): Promise<void> {
-  await SELF.fetch(`${API}/api/business`, {
+  const response = await SELF.fetch(`${API}/api/business`, {
     method: "PUT",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
     body: JSON.stringify({
@@ -37,6 +37,12 @@ async function seedBusiness(token: string): Promise<void> {
       worker_count: 6,
     }),
   });
+  const business = (await response.json()) as { id: string };
+  await typedEnv.DB.prepare(
+    "INSERT INTO payments (id, business_id, stripe_session_id, stripe_payment_intent, amount, currency, status, created_at) VALUES (?, ?, ?, NULL, 2900, 'gbp', 'confirmed', ?)",
+  )
+    .bind(crypto.randomUUID(), business.id, `cs_test_${crypto.randomUUID()}`, new Date().toISOString())
+    .run();
 }
 
 async function createDraft(token: string): Promise<Policy> {
@@ -94,6 +100,7 @@ beforeEach(async () => {
     typedEnv.DB.prepare("DELETE FROM policies"),
     typedEnv.DB.prepare("DELETE FROM consultation_summaries"),
     typedEnv.DB.prepare("DELETE FROM consultation_submissions"),
+    typedEnv.DB.prepare("DELETE FROM consultation_theme_outcomes"),
     typedEnv.DB.prepare("DELETE FROM consultations"),
     typedEnv.DB.prepare("DELETE FROM password_reset_tokens"),
     typedEnv.DB.prepare("DELETE FROM sessions"),

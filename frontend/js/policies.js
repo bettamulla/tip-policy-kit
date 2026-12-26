@@ -1,5 +1,5 @@
 (function () {
-  const { apiFetch, config, escapeHtml, getToken, setToken, showStatus } = window.TipPolicyKit || {};
+  const { apiFetch, config, escapeHtml, getToken, setToken, showPaymentRequired, showStatus } = window.TipPolicyKit || {};
   const status = document.getElementById("form-status");
   const form = document.getElementById("create-form");
   const list = document.getElementById("policy-list");
@@ -84,7 +84,7 @@
     } catch (error) {
       if (handleAuthError(error)) return;
       if (error.status !== 400) {
-        showStatus(status, error.message || "Could not load consultations", "error");
+        if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not load consultations", "error"); }
       }
     }
   }
@@ -105,7 +105,7 @@
       await loadPolicies();
     } catch (error) {
       if (handleAuthError(error)) return;
-      showStatus(status, error.message || "Could not generate the draft", "error");
+      if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not generate the draft", "error"); }
     }
   });
 
@@ -125,7 +125,7 @@
         editor.focus();
       } catch (error) {
         if (handleAuthError(error)) return;
-        showStatus(status, error.message || "Could not load the policy", "error");
+        if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not load the policy", "error"); }
       }
       return;
     }
@@ -138,7 +138,7 @@
         await loadPolicies();
       } catch (error) {
         if (handleAuthError(error)) return;
-        showStatus(status, error.message || "Could not finalise the policy", "error");
+        if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not finalise the policy", "error"); }
       }
       return;
     }
@@ -177,7 +177,7 @@
       await loadPolicies();
     } catch (error) {
       if (handleAuthError(error)) return;
-      showStatus(status, error.message || "Could not save the draft", "error");
+      if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not save the draft", "error"); }
     }
   });
 
@@ -193,7 +193,7 @@
       showStatus(status, "Complete your business profile first.", "error");
       return;
     }
-    showStatus(status, error.message || "Could not load policies", "error");
+    if (error.code === "PAYMENT_REQUIRED") { void showPaymentRequired(status); } else { showStatus(status, error.message || "Could not load policies", "error"); }
   });
   loadConsultations();
 })();

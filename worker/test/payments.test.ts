@@ -253,3 +253,55 @@ describe("payment status endpoint", () => {
     expect(await response.json()).toMatchObject({ status: "confirmed", amount: 2900, currency: "gbp" });
   });
 });
+
+describe("paid-access gate", () => {
+  it("blocks workspace features until a payment is confirmed", async () => {
+    const register = await SELF.fetch(`${API}/api/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "gate@example.co.uk", password: "gate-password-1234" }),
+    });
+    const { token } = (await register.json()) as { token: string };
+    const put = await SELF.fetch(`${API}/api/business`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        name: "Gate Café",
+        business_type: "cafe",
+        workplace_location: "Leeds, England",
+        jurisdiction: "England",
+        worker_count: 4,
+      }),
+    });
+    expect(put.status).toBe(200);
+    const business = (await put.json()) as { id: string };
+    const now = Date.now();
+    const consultationBody = JSON.stringify({
+      consultation_type: "proposed_policy",
+      title: "Gate consultation",
+      opens_at: new Date(now - 60_000).toISOString(),
+      closes_at: new Date(now + 86_400_000).toISOString(),
+    });
+
+    const blocked = await SELF.fetch(`${API}/api/consultations`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: consultationBody,
+    });
+    expect(blocked.status).toBe(402);
+    expect((await blocked.json()) as { code: string }).toMatchObject({ code: "PAYMENT_REQUIRED" });
+
+    await typedEnv.DB.prepare(
+      "INSERT INTO payments (id, business_id, stripe_session_id, stripe_payment_intent, amount, currency, status, created_at) VALUES (?, ?, ?, NULL, 2900, 'gbp', 'confirmed', ?)",
+    )
+      .bind(crypto.randomUUID(), business.id, `cs_gate_${crypto.randomUUID()}`, new Date().toISOString())
+      .run();
+
+    const allowed = await SELF.fetch(`${API}/api/consultations`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: consultationBody,
+    });
+    expect(allowed.status).toBe(201);
+  });
+});

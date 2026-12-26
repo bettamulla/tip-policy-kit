@@ -45,6 +45,12 @@ async function seedBusiness(token: string): Promise<void> {
     ),
   );
   expect(response.status).toBe(200);
+  const business = (await response.json()) as { id: string };
+  await typedEnv.DB.prepare(
+    "INSERT INTO payments (id, business_id, stripe_session_id, stripe_payment_intent, amount, currency, status, created_at) VALUES (?, ?, ?, NULL, 2900, 'gbp', 'confirmed', ?)",
+  )
+    .bind(crypto.randomUUID(), business.id, `cs_test_${crypto.randomUUID()}`, new Date().toISOString())
+    .run();
 }
 
 async function createConsultation(
@@ -101,6 +107,7 @@ async function submit(
     body: JSON.stringify({
       feedback_text: "Please share card tips equally among all staff.",
       turnstile_token: "test-token",
+      respondent_token: crypto.randomUUID(),
       ...overrides,
     }),
   });
@@ -120,6 +127,7 @@ beforeEach(async () => {
   await typedEnv.DB.batch([
     typedEnv.DB.prepare("DELETE FROM consultation_summaries"),
     typedEnv.DB.prepare("DELETE FROM consultation_submissions"),
+    typedEnv.DB.prepare("DELETE FROM consultation_theme_outcomes"),
     typedEnv.DB.prepare("DELETE FROM consultations"),
     typedEnv.DB.prepare("DELETE FROM password_reset_tokens"),
     typedEnv.DB.prepare("DELETE FROM sessions"),
@@ -162,6 +170,91 @@ describe("consultation management", () => {
     expect(await detail.json()).toMatchObject({ id: created.id, submission_count: 0 });
   });
 
+  it("snapshots the cohort and invite evidence, and stamps closed_at on close", async () => {
+    const token = await registerOwner();
+    await seedBusiness(token);
+    const consultation = await createConsultation(token, {
+      invite_method: "Staff meeting and noticeboard",
+      notified_at: "2026-12-01",
+    });
+    expect(consultation).toMatchObject({
+      eligible_worker_count: 8,
+      invite_method: "Staff meeting and noticeboard",
+    });
+    expect((consultation as unknown as Record<string, unknown>).notified_at).toBe(
+      "2026-12-01T00:00:00.000Z",
+    );
+    expect((consultation as unknown as Record<string, unknown>).closed_at).toBeNull();
+
+    const bad = await SELF.fetch(
+      `${API}/api/consultations`,
+      jsonInit(
+        "POST",
+        {
+          consultation_type: "proposed_policy",
+          title: "Bad invite",
+          opens_at: new Date(Date.now() - 1000).toISOString(),
+          closes_at: new Date(Date.now() + 86_400_000).toISOString(),
+          invite_method: "x".repeat(201),
+        },
+        token,
+      ),
+    );
+    expect(bad.status).toBe(400);
+
+    await SELF.fetch(`${API}/api/consultations/${consultation.id}/close`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const detail = await SELF.fetch(`${API}/api/consultations/${consultation.id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const body = (await detail.json()) as Record<string, unknown>;
+    expect(body.closed_at).toBeTruthy();
+    expect(body.response_rate).toBe(0);
+  });
+
+  it("records representative details and validates them", async () => {
+    const token = await registerOwner();
+    await seedBusiness(token);
+    const consultation = await createConsultation(token, {
+      representative_involved: true,
+      representative_name: "Sam Lee",
+      representative_role: "Staff representative",
+      representative_involved_at: "2026-11-20",
+    });
+    expect(consultation).toMatchObject({
+      representative_involved: 1,
+      representative_name: "Sam Lee",
+      representative_role: "Staff representative",
+    });
+    expect((consultation as unknown as Record<string, unknown>).representative_involved_at).toBe(
+      "2026-11-20T00:00:00.000Z",
+    );
+
+    const detail = await SELF.fetch(`${API}/api/consultations/${consultation.id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(await detail.json()).toMatchObject({ representative_name: "Sam Lee" });
+
+    const base = {
+      consultation_type: "proposed_policy",
+      title: "Bad representative payload",
+      opens_at: new Date(Date.now() - 1000).toISOString(),
+      closes_at: new Date(Date.now() + 86_400_000).toISOString(),
+    };
+    const badDate = await SELF.fetch(
+      `${API}/api/consultations`,
+      jsonInit("POST", { ...base, representative_involved_at: "not-a-date" }, token),
+    );
+    expect(badDate.status).toBe(400);
+    const badName = await SELF.fetch(
+      `${API}/api/consultations`,
+      jsonInit("POST", { ...base, representative_name: "x".repeat(201) }, token),
+    );
+    expect(badName.status).toBe(400);
+  });
+
   it("rejects invalid payloads", async () => {
     const token = await registerOwner();
     await seedBusiness(token);
@@ -190,7 +283,7 @@ describe("consultation management", () => {
     const consultation = await createConsultation(ownerToken);
 
     const otherToken = await registerOwner("owner-b@example.co.uk");
-    await SELF.fetch(
+    const otherPut = await SELF.fetch(
       `${API}/api/business`,
       jsonInit(
         "PUT",
@@ -204,6 +297,12 @@ describe("consultation management", () => {
         otherToken,
       ),
     );
+    const otherBusiness = (await otherPut.json()) as { id: string };
+    await typedEnv.DB.prepare(
+      "INSERT INTO payments (id, business_id, stripe_session_id, stripe_payment_intent, amount, currency, status, created_at) VALUES (?, ?, ?, NULL, 2900, 'gbp', 'confirmed', ?)",
+    )
+      .bind(crypto.randomUUID(), otherBusiness.id, `cs_test_${crypto.randomUUID()}`, new Date().toISOString())
+      .run();
 
     const get = await SELF.fetch(`${API}/api/consultations/${consultation.id}`, {
       headers: { Authorization: `Bearer ${otherToken}` },
@@ -268,25 +367,25 @@ describe("public consultation and submissions", () => {
     expect(body).not.toHaveProperty("business_id");
   });
 
-  it("accepts a Turnstile-verified submission and blocks same-day duplicates from the same IP", async () => {
+  it("accepts a Turnstile-verified submission and blocks duplicates from the same browser token", async () => {
     const token = await registerOwner();
     await seedBusiness(token);
     const consultation = await createConsultation(token);
 
     mockTurnstile(true);
-    const first = await submit(consultation.id);
+    const first = await submit(consultation.id, { respondent_token: "worker-browser-token-1" });
     expect(first.status).toBe(201);
     expect(await submissionCount()).toBe(1);
 
-    const duplicate = await submit(consultation.id);
+    const duplicate = await submit(consultation.id, { respondent_token: "worker-browser-token-1" });
     expect(duplicate.status).toBe(409);
     expect((await duplicate.json()) as { code: string }).toMatchObject({
       code: "DUPLICATE_SUBMISSION",
     });
     expect(await submissionCount()).toBe(1);
 
-    mockTurnstile(true);
-    const otherWorker = await submit(consultation.id, {}, "203.0.113.77");
+    // A different worker on the same shared Wi-Fi (same IP, own browser) still counts.
+    const otherWorker = await submit(consultation.id, { respondent_token: "worker-browser-token-2" });
     expect(otherWorker.status).toBe(201);
     expect(await submissionCount()).toBe(2);
   });
@@ -345,18 +444,18 @@ describe("public consultation and submissions", () => {
     expect((await submit(future.id)).status).toBe(409);
   });
 
-  it("rate limits submissions per IP", async () => {
+  it("rate limits submissions per consultation and IP after Turnstile passes", async () => {
     const token = await registerOwner();
     await seedBusiness(token);
     const consultation = await createConsultation(token);
 
     mockTurnstile(true);
-    const statuses: number[] = [];
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      statuses.push((await submit(consultation.id, {}, "192.0.2.44")).status);
+    let lastStatus = 0;
+    for (let attempt = 0; attempt < 61; attempt += 1) {
+      lastStatus = (await submit(consultation.id, {}, "192.0.2.44")).status;
+      if (attempt < 60) expect(lastStatus, `attempt ${attempt}`).toBe(201);
     }
-    expect(statuses.slice(0, 3).every((status) => status === 201 || status === 409)).toBe(true);
-    expect(statuses[3]).toBe(429);
+    expect(lastStatus).toBe(429);
   });
 
   it("returns only aggregate data to the employer", async () => {
