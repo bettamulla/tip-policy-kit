@@ -29,3 +29,8 @@
 - Changed: new worker/test/isolation.test.ts — business B gets 404 on all 18 consultation/summary/outcome/policy routes into A's resources, self-scoped export/status leak nothing of A's, anon 401, cron wrong-secret 401, A's records intact afterwards. No code gaps found, so no production changes.
 - Tested: typecheck clean; npm test 116 worker + 9 frontend pass.
 - Unsure: logout is session-self-scoped by construction and not exercised cross-business.
+
+## T7
+- Changed: DECISIONS.md documents repeat-submission paths under the current per-browser token and compares status quo vs invite codes vs verified sign-in with anonymity costs. Nothing built.
+- Tested: typecheck clean; npm test 116 worker + 9 frontend pass (docs only).
+- Unsure: option choice and trigger threshold are product-owner decisions.
