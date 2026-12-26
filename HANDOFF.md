@@ -19,3 +19,8 @@
 - Changed: outcome textarea input events re-enable that theme's Save button and restore its label after a save.
 - Tested: typecheck clean; npm test 113 worker + 9 frontend pass (static assertions for the input listener; JS syntax checked).
 - Unsure: re-enable behaviour verified statically, not in a live browser.
+
+## T5
+- Changed: new worker/test/journeys.test.ts covering register->consult->respond (shared IP, distinct tokens)->close->owner outcomes->publish->policy->markdown/PDF for teams of 3 and 6.
+- Tested: typecheck clean; npm test 115 worker + 9 frontend pass.
+- Unsure: PDF asserted by header/bytes and shared markdown content, not rendered-text extraction.
