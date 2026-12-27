@@ -491,4 +491,30 @@ describe("pdf utility", () => {
     expect(pdf).toContain("Cafe GBP 29 - \"quoted\"");
     expect(pdf).not.toMatch(/[^\x00-\x7F]/);
   });
+
+  function pageStreams(pdf: string): string[] {
+    return [...pdf.matchAll(/stream\n([\s\S]*?)\nendstream/g)].map((match) => match[1]!);
+  }
+
+  it("keeps headings with the text that follows them", () => {
+    const filler = Array.from({ length: 47 }, () => "Filler line.").join("\n");
+    const rest = Array.from({ length: 47 }, (_, i) => `Following line ${i}.`).join("\n");
+    const pdf = renderPdf(`${filler}\n# Section heading\n${rest}`, "T");
+    const streams = pageStreams(pdf);
+    expect(streams.length).toBeGreaterThanOrEqual(2);
+    expect(streams[0]).not.toContain("(Section heading)");
+    expect(streams[1]).toContain("(Section heading)");
+    expect(streams[1]).toContain("(Following line 0.)");
+  });
+
+  it("spreads two-page documents evenly with wider leading", () => {
+    const doc = Array.from({ length: 60 }, (_, i) => `Body line ${i}.`).join("\n");
+    const pdf = renderPdf(doc, "T");
+    const streams = pageStreams(pdf);
+    expect(streams).toHaveLength(2);
+    const countLines = (stream: string) => (stream.match(/Tj/g) ?? []).length;
+    expect(countLines(streams[0]!)).toBe(30);
+    expect(countLines(streams[1]!)).toBe(30);
+    expect(streams[0]).toContain("24 TL");
+  });
 });

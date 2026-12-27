@@ -94,15 +94,49 @@ export function markdownToLines(markdown: string): PdfLine[] {
 }
 
 function paginate(lines: PdfLine[]): PdfLine[][] {
+  const totalPages = Math.max(1, Math.ceil(lines.length / MAX_LINES_PER_PAGE));
+  if (totalPages === 1) return [lines];
+  // Spread lines evenly across pages instead of filling the first page
+  // completely and leaving a short, cramped final page.
+  const perPage = Math.ceil(lines.length / totalPages);
   const pages: PdfLine[][] = [];
-  for (let index = 0; index < lines.length; index += MAX_LINES_PER_PAGE) {
-    pages.push(lines.slice(index, index + MAX_LINES_PER_PAGE));
+  let current: PdfLine[] = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index]!;
+    if (line.heading && current.length > 0) {
+      // Keep a heading (run) with at least one following line: never leave
+      // a heading stranded as the last line(s) of a page.
+      let run = 1;
+      while (index + run < lines.length && lines[index + run]!.heading) run += 1;
+      if (current.length + run + 1 > perPage) {
+        pages.push(current);
+        current = [];
+      }
+    }
+    if (current.length >= perPage) {
+      pages.push(current);
+      current = [];
+    }
+    current.push(line);
   }
-  return pages.length > 0 ? pages : [[]];
+  if (current.length > 0 || pages.length === 0) pages.push(current);
+  return pages;
 }
 
-function contentStream(lines: PdfLine[]): string {
-  const parts: string[] = ["BT", `${LEADING} TL`, `${MARGIN} ${PAGE_HEIGHT - MARGIN - BODY_SIZE} Td`, "/F1 11 Tf"];
+/**
+ * Leading for one page. Single-page documents keep the normal leading;
+ * multi-page documents are spaced out (up to a cap) so each page's text
+ * fills the page gracefully instead of clustering at the top.
+ */
+function leadingForPage(lines: PdfLine[], pageCount: number): number {
+  if (pageCount <= 1 || lines.length <= 1) return LEADING;
+  const span = PAGE_HEIGHT - MARGIN * 2 - BODY_SIZE - 3;
+  return Math.min(24, span / (lines.length - 1));
+}
+
+function contentStream(lines: PdfLine[], leading: number = LEADING): string {
+  const leadingText = Math.round(leading * 100) / 100;
+  const parts: string[] = ["BT", `${leadingText} TL`, `${MARGIN} ${PAGE_HEIGHT - MARGIN - BODY_SIZE} Td`, "/F1 11 Tf"];
   for (const line of lines) {
     if (line.heading) {
       const size = line.headingLevel === 1 ? 17 : line.headingLevel === 2 ? 13 : 12;
@@ -136,7 +170,7 @@ export function renderPdf(markdown: string, title: string): string {
     objects[pageId] =
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] ` +
       `/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contentId} 0 R >>`;
-    const stream = contentStream(lines);
+    const stream = contentStream(lines, leadingForPage(lines, pages.length));
     objects[contentId] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
   });
 
