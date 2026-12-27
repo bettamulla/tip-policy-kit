@@ -182,3 +182,10 @@ test("outcome saving preserves other editors and publish warns about unsaved tex
   assert.match(src, /addEventListener\("input"/);
   assert.match(src, /button\.disabled = false/);
 });
+
+test("dashboard offers a PDF export alongside JSON", () => {
+  const src = read("js/dashboard.js");
+  assert.match(src, /format=pdf/);
+  const html = read("dashboard.html");
+  assert.match(html, /Export PDF report/);
+});

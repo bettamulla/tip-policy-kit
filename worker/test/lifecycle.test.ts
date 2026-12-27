@@ -183,6 +183,28 @@ describe("business data export", () => {
     expect(JSON.stringify(body)).not.toContain("secret worker words");
   });
 
+  it("exports a readable PDF report and rejects unknown formats", async () => {
+    const token = await registerWithBusiness();
+    const consultationId = await createConsultation(token);
+    await insertSubmission(consultationId, 0, "secret worker words");
+
+    const pdf = await SELF.fetch(`${API}/api/business/export?format=pdf`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers.get("Content-Type")).toContain("application/pdf");
+    expect(pdf.headers.get("Content-Disposition")).toContain("attachment");
+    const text = await pdf.text();
+    expect(text.startsWith("%PDF")).toBe(true);
+    expect(text).toContain("Lifecycle Cafe");
+    expect(text).not.toContain("secret worker words");
+
+    const bad = await SELF.fetch(`${API}/api/business/export?format=docx`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(bad.status).toBe(400);
+  });
+
   it("returns 404 without a business profile", async () => {
     const register = await SELF.fetch(`${API}/api/auth/register`, {
       method: "POST",

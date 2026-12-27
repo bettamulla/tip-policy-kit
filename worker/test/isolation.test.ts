@@ -232,6 +232,12 @@ describe("cross-business isolation", () => {
     expect(exportedText).not.toContain("Alpha Café");
     expect(exportedText).not.toContain("Alpha outcome text.");
 
+    const exportedPdf = await SELF.fetch(`${API}/api/business/export?format=pdf`, {
+      headers: auth(b.token),
+    });
+    expect(exportedPdf.status).toBe(200);
+    expect(await exportedPdf.text()).not.toContain("Alpha Cafe");
+
     const status = await SELF.fetch(`${API}/api/payments/status`, { headers: auth(b.token) });
     expect(status.status).toBe(200);
     const statusBody = (await status.json()) as Record<string, unknown>;
