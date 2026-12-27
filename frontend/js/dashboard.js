@@ -78,6 +78,10 @@
     downloadFile(`${apiBase()}/api/business/export`, "tip-policy-kit-export.json");
   });
 
+  document.getElementById("export-pdf-button").addEventListener("click", () => {
+    downloadFile(`${apiBase()}/api/business/export?format=pdf`, "tip-policy-kit-export.pdf");
+  });
+
   function renderBusiness(business) {
     const arrangements = (() => {
       if (!business.tipping_arrangements) return "Not recorded";
