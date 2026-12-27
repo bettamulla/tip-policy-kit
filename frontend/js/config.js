@@ -6,11 +6,11 @@
  * when the API is deployed on a separate domain.
  */
 window.TIP_POLICY_KIT_CONFIG = Object.freeze({
-  apiBaseUrl: "",
+  apiBaseUrl: "https://tip-policy-kit-api.vailmoot-tip-policy.workers.dev",
   devNoAuth: true,
   paymentLinkUrl: "",
   // Public Turnstile site key (never the secret). For local dev, Cloudflare's
   // always-pass test key is "1x00000000000000000000AA"; the server must then
   // use the matching test secret. Leave empty to disable submissions.
-  turnstileSiteKey: "",
+  turnstileSiteKey: "1x00000000000000000000AA",
 });

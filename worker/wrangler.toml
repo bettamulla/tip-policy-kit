@@ -8,7 +8,7 @@ compatibility_flags = ["nodejs_compat"]
 [[d1_databases]]
 binding = "DB"
 database_name = "tip-policy-kit-db"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "1fd53e2d-899d-4904-b5a1-f54a9a4ae57d"
 migrations_dir = "migrations"
 
 # Cron trigger for three-year review reminder checks (Milestone 9).
