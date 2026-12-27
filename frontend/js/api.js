@@ -109,6 +109,19 @@
     setToken("dev-no-auth-token");
   }
 
+  // TEMPORARY testing shortcut: skip the landing/login pages entirely so
+  // the dummy signed-in state above lands the tester in the app.
+  if (config.devNoAuth) {
+    const path = window.location.pathname;
+    if (
+      path.endsWith("/") ||
+      path.endsWith("index.html") ||
+      path.endsWith("login.html")
+    ) {
+      window.location.replace("dashboard.html");
+    }
+  }
+
   window.TipPolicyKit = {
     config,
     getToken,
