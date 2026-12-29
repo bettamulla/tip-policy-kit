@@ -68,14 +68,14 @@
           const counts = `${theme.responses} responses: ${theme.agree} agreeing, ${theme.disagree} disagreeing, ${theme.neutral} neutral`;
           const outcome = outcomes[theme.theme] || "";
           if (isEmployer && !data.published_at) {
-            return `<li>${escapeHtml(theme.label)} (${escapeHtml(counts)})
+            return `<li><strong class="theme-label">${escapeHtml(theme.label)}</strong> <span class="theme-counts">(${escapeHtml(counts)})</span>
               <div class="field mt-1">
                 <label for="outcome-${escapeHtml(theme.theme)}">Your response and outcome — shown to staff once you publish responses</label>
                 <textarea id="outcome-${escapeHtml(theme.theme)}" data-outcome-theme="${escapeHtml(theme.theme)}" rows="3" maxlength="2000">${escapeHtml(outcome)}</textarea>
                 <button type="button" class="btn btn-secondary btn-compact" data-outcome-save="${escapeHtml(theme.theme)}">Save outcome</button>
               </div></li>`;
           }
-          return `<li>${escapeHtml(theme.label)} (${escapeHtml(counts)})${outcome ? `<br />${escapeHtml(outcome)}` : ""}</li>`;
+          return `<li><strong class="theme-label">${escapeHtml(theme.label)}</strong> <span class="theme-counts">(${escapeHtml(counts)})</span>${outcome ? `<br />${escapeHtml(outcome)}` : ""}</li>`;
         })
         .join("");
     }
@@ -116,7 +116,7 @@
           themeList.innerHTML = OUTCOME_THEMES.map(([theme, label]) =>
             outcomesPublishedAt
               ? `<li><strong>${escapeHtml(label)}:</strong> ${escapeHtml(saved[theme] || "")}</li>`
-              : `<li>${escapeHtml(label)}
+              : `<li><strong class="theme-label">${escapeHtml(label)}</strong>
               <div class="field mt-1">
                 <label for="outcome-${escapeHtml(theme)}">Your response and outcome — shown to staff once you publish responses</label>
                 <textarea id="outcome-${escapeHtml(theme)}" data-outcome-theme="${escapeHtml(theme)}" rows="3" maxlength="2000">${escapeHtml(saved[theme] || "")}</textarea>

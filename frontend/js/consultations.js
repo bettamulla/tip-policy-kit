@@ -38,7 +38,10 @@
         const closed = item.status !== "open";
         return `
           <article class="stock panel consultation-item" data-id="${escapeHtml(item.id)}">
-            <h3>${escapeHtml(item.title)}</h3>
+            <div class="item-head">
+              <h3>${escapeHtml(item.title)}</h3>
+              <span class="chip${closed ? " chip-draft" : ""}">${escapeHtml(item.status)}</span>
+            </div>
             <p class="field-hint">
               ${escapeHtml(formatType(item.consultation_type))} · ${escapeHtml(item.status)} · responses: ${Number(item.submission_count) || 0}${item.eligible_worker_count ? ` of ${Number(item.eligible_worker_count)} in cohort` : ""}
             </p>
