@@ -53,7 +53,10 @@
           .join(", ");
         return `
           <article class="stock panel consultation-item" data-id="${escapeHtml(policy.id)}">
-            <h3>Tipping policy, ${escapeHtml(policy.policy_type)} v${Number(policy.version)}</h3>
+            <div class="item-head">
+              <h3>Tipping policy, ${escapeHtml(policy.policy_type)} v${Number(policy.version)}</h3>
+              <span class="chip${isDraft ? " chip-draft" : ""}">${escapeHtml(policy.status)}</span>
+            </div>
             <p class="field-hint">${escapeHtml(meta)}</p>
             <div class="consultation-actions">
               ${isDraft ? `<button type="button" class="btn btn-secondary btn-compact" data-action="edit" data-id="${escapeHtml(policy.id)}">Edit</button>` : ""}

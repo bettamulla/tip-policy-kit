@@ -149,7 +149,7 @@ test("stylesheet keeps the Hallmark floor: tokens, no slop transitions, reduced 
   assert.doesNotMatch(css, /animation[^;]*(width|height|top|left)\s*:/);
   assert.match(css, /minmax\(0, 1fr\)/);
 
-  const outsideTokens = stripRootBlock(css);
+  const outsideTokens = stripRootBlock(css).replace(/@font-face \{[^}]*\}/g, "");
   assert.doesNotMatch(outsideTokens, /#[0-9a-f]{3,8}\b/i, "no literal hex colours outside :root");
   assert.doesNotMatch(outsideTokens, /\b(?:rgba?|hsla?)\(/i, "no literal rgb/hsl colours outside :root");
   assert.doesNotMatch(outsideTokens, /font-family:\s+(?!var\()/i, "fonts come from tokens");

@@ -160,11 +160,14 @@
           .join(". ");
         return `
           <article class="consultation-item" data-id="${escapeHtml(item.id)}">
-            <h3>${escapeHtml(item.title)}</h3>
+            <div class="item-head">
+              <h3>${escapeHtml(item.title)}</h3>
+              <span class="chip${item.status === "open" ? "" : " chip-draft"}">${escapeHtml(item.status)}</span>
+            </div>
             <p class="field-hint">${escapeHtml(meta)}. Open ${escapeHtml(formatDate(item.opens_at))} to ${escapeHtml(formatDate(item.closes_at))}.</p>
             <div class="consultation-actions">
-              <a class="btn btn-secondary btn-compact" href="summary.html?id=${escapeHtml(item.id)}">Summary</a>
-              <a class="btn btn-secondary btn-compact" href="consult.html?id=${escapeHtml(item.id)}" target="_blank" rel="noopener">Staff form</a>
+              <a class="text-link" href="summary.html?id=${escapeHtml(item.id)}">Summary</a>
+              <a class="text-link" href="consult.html?id=${escapeHtml(item.id)}" target="_blank" rel="noopener">Staff form</a>
             </div>
           </article>`;
       })
@@ -193,10 +196,13 @@
           : "Draft, not published";
         return `
           <article class="consultation-item" data-id="${escapeHtml(consultation.id)}">
-            <h3>${escapeHtml(consultation.title)}</h3>
+            <div class="item-head">
+              <h3>${escapeHtml(consultation.title)}</h3>
+              <span class="chip${summary.published_at ? "" : " chip-draft"}">${summary.published_at ? "Published" : "Draft"}</span>
+            </div>
             <p class="field-hint">${escapeHtml(state)}</p>
             <div class="consultation-actions">
-              <a class="btn btn-secondary btn-compact" href="summary.html?id=${escapeHtml(consultation.id)}">Open summary</a>
+              <a class="text-link" href="summary.html?id=${escapeHtml(consultation.id)}">Open summary</a>
             </div>
           </article>`;
       })
@@ -218,10 +224,13 @@
           .join(", ");
         return `
           <article class="consultation-item" data-id="${escapeHtml(policy.id)}">
-            <h3>Tipping policy, ${escapeHtml(policy.policy_type)} v${Number(policy.version)}</h3>
+            <div class="item-head">
+              <h3>Tipping policy, ${escapeHtml(policy.policy_type)} v${Number(policy.version)}</h3>
+              <span class="chip${policy.status === "final" ? "" : " chip-draft"}">${escapeHtml(policy.status)}</span>
+            </div>
             <p class="field-hint">${escapeHtml(meta)}</p>
             <div class="consultation-actions">
-              <button type="button" class="btn btn-secondary btn-compact" data-download="${escapeHtml(policy.id)}" data-format="pdf">Download PDF</button>
+              <button type="button" class="text-link" data-download="${escapeHtml(policy.id)}" data-format="pdf">Download PDF</button>
             </div>
           </article>`;
       })
@@ -242,13 +251,57 @@
           days < 0
             ? `overdue by ${Math.abs(days)} day${Math.abs(days) === 1 ? "" : "s"}`
             : `due in ${days} day${days === 1 ? "" : "s"}`;
+        const chipClass = days < 0 ? "chip chip-overdue" : days <= 90 ? "chip" : "chip chip-draft";
+        const chipText = days < 0 ? "Overdue" : days <= 90 ? "Due soon" : "Scheduled";
         return `
           <article class="consultation-item" data-id="${escapeHtml(policy.id)}">
-            <h3>${escapeHtml(formatDate(policy.next_review_date))}</h3>
+            <div class="item-head">
+              <h3>${escapeHtml(formatDate(policy.next_review_date))}</h3>
+              <span class="${chipClass}">${chipText}</span>
+            </div>
             <p class="field-hint">Three-year review of ${escapeHtml(policy.policy_type)} v${Number(policy.version)}, ${escapeHtml(when)}.</p>
           </article>`;
       })
       .join("");
+  }
+
+  function setText(id, value) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  }
+
+  function renderOverview(business, consultations, policies) {
+    setText("ov-business", business.name || "—");
+    const place = [business.business_type, business.workplace_location]
+      .filter(Boolean)
+      .map((part) => String(part).replace(/_/g, " "))
+      .join(" · ");
+    setText("ov-business-sub", place || "Profile incomplete");
+
+    const openCount = consultations.filter((item) => item.status === "open").length;
+    setText("ov-consultations", String(consultations.length));
+    setText("ov-consultations-sub", openCount ? `${openCount} open` : "None open");
+
+    const finalCount = policies.filter((policy) => policy.status === "final").length;
+    setText("ov-policies", String(policies.length));
+    setText("ov-policies-sub", finalCount ? `${finalCount} finalised` : "None finalised");
+
+    const upcoming = policies
+      .filter((policy) => policy.next_review_date)
+      .sort((a, b) => Date.parse(a.next_review_date) - Date.parse(b.next_review_date))[0];
+    if (upcoming) {
+      const days = daysUntil(upcoming.next_review_date);
+      setText("ov-review", formatDate(upcoming.next_review_date));
+      setText(
+        "ov-review-sub",
+        days < 0
+          ? `Overdue by ${Math.abs(days)} day${Math.abs(days) === 1 ? "" : "s"}`
+          : `Due in ${days} day${days === 1 ? "" : "s"}`,
+      );
+    } else {
+      setText("ov-review", "None yet");
+      setText("ov-review-sub", "Finalise a policy to set a date");
+    }
   }
 
   function handleError(error) {
@@ -271,6 +324,12 @@
       apiFetch("/api/policies"),
       apiFetch("/api/payments/status"),
     ]);
+
+    renderOverview(
+      business,
+      consultations.status === "fulfilled" ? consultations.value.consultations : [],
+      policies.status === "fulfilled" ? policies.value.policies : [],
+    );
 
     if (consultations.status === "fulfilled") {
       const items = consultations.value.consultations;
