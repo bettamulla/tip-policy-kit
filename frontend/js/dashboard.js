@@ -271,11 +271,11 @@
   }
 
   function renderOverview(business, consultations, policies) {
-    setText("ov-business", business.name || "—");
+    setText("ov-business", business.name || "-");
     const place = [business.business_type, business.workplace_location]
       .filter(Boolean)
       .map((part) => String(part).replace(/_/g, " "))
-      .join(" · ");
+      .join(" ");
     setText("ov-business-sub", place || "Profile incomplete");
 
     const openCount = consultations.filter((item) => item.status === "open").length;
@@ -303,6 +303,18 @@
       setText("ov-review-sub", "Finalise a policy to set a date");
     }
   }
+
+  // Outcome field styling shared with summary.js
+  document.addEventListener("input", (event) => {
+    const field = event.target.closest("textarea[data-outcome-theme]");
+    if (!field) return;
+    const theme = field.getAttribute("data-outcome-theme");
+    const buttons = document.querySelectorAll(`button[data-outcome-save="${theme}"]`);
+    buttons.forEach((btn) => {
+      btn.disabled = false;
+      btn.textContent = "Save outcome";
+    });
+  });
 
   function handleError(error) {
     if (redirectFor(error)) return;

@@ -68,11 +68,13 @@
           const counts = `${theme.responses} responses: ${theme.agree} agreeing, ${theme.disagree} disagreeing, ${theme.neutral} neutral`;
           const outcome = outcomes[theme.theme] || "";
           if (isEmployer && !data.published_at) {
+            const isSaved = Boolean(outcome);
+            // Distinctive CTA: single accent action, not scattered effects
             return `<li><strong class="theme-label">${escapeHtml(theme.label)}</strong> <span class="theme-counts">(${escapeHtml(counts)})</span>
-              <div class="field mt-1">
-                <label for="outcome-${escapeHtml(theme.theme)}">Your response and outcome — shown to staff once you publish responses</label>
-                <textarea id="outcome-${escapeHtml(theme.theme)}" data-outcome-theme="${escapeHtml(theme.theme)}" rows="3" maxlength="2000">${escapeHtml(outcome)}</textarea>
-                <button type="button" class="btn btn-secondary btn-compact" data-outcome-save="${escapeHtml(theme.theme)}">Save outcome</button>
+              <div class="outcome-field ${isSaved ? "outcome-saved" : ""}">
+                <label for="outcome-${escapeHtml(theme.theme)}">${isSaved ? "Saved" : "Your response and outcome"}</label>
+                <textarea id="outcome-${escapeHtml(theme.theme)}" data-outcome-theme="${escapeHtml(theme.theme)}" rows="3" maxlength="2000" placeholder="Share what you observed and the result...">${escapeHtml(outcome)}</textarea>
+                <button type="button" class="outcome-save-btn ${isSaved ? "saved" : ""}" data-outcome-save="${escapeHtml(theme.theme)}">${isSaved ? "Saved" : "Save outcome"}</button>
               </div></li>`;
           }
           return `<li><strong class="theme-label">${escapeHtml(theme.label)}</strong> <span class="theme-counts">(${escapeHtml(counts)})</span>${outcome ? `<br />${escapeHtml(outcome)}` : ""}</li>`;
@@ -118,7 +120,7 @@
               ? `<li><strong>${escapeHtml(label)}:</strong> ${escapeHtml(saved[theme] || "")}</li>`
               : `<li><strong class="theme-label">${escapeHtml(label)}</strong>
               <div class="field mt-1">
-                <label for="outcome-${escapeHtml(theme)}">Your response and outcome — shown to staff once you publish responses</label>
+                <label for="outcome-${escapeHtml(theme)}">Your response and outcome - shown to staff once you publish responses</label>
                 <textarea id="outcome-${escapeHtml(theme)}" data-outcome-theme="${escapeHtml(theme)}" rows="3" maxlength="2000">${escapeHtml(saved[theme] || "")}</textarea>
                 <button type="button" class="btn btn-secondary btn-compact" data-outcome-save="${escapeHtml(theme)}">Save outcome</button>
               </div></li>`,

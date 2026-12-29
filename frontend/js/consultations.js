@@ -43,7 +43,7 @@
               <span class="chip${closed ? " chip-draft" : ""}">${escapeHtml(item.status)}</span>
             </div>
             <p class="field-hint">
-              ${escapeHtml(formatType(item.consultation_type))} · ${escapeHtml(item.status)} · responses: ${Number(item.submission_count) || 0}${item.eligible_worker_count ? ` of ${Number(item.eligible_worker_count)} in cohort` : ""}
+              ${escapeHtml(formatType(item.consultation_type))} ${escapeHtml(item.status)} responses: ${Number(item.submission_count) || 0}${item.eligible_worker_count ? `of ${Number(item.eligible_worker_count)} in cohort` : ""}
             </p>
             <p>Open from ${escapeHtml(formatDate(item.opens_at))} to ${escapeHtml(formatDate(item.closes_at))}.</p>
             ${item.representative_name ? `<p class="field-hint">Representative: ${escapeHtml(item.representative_name)}${item.representative_role ? ` (${escapeHtml(item.representative_role)})` : ""}${item.representative_involved_at ? `, involved from ${escapeHtml(formatDate(item.representative_involved_at))}` : ""}</p>` : ""}
